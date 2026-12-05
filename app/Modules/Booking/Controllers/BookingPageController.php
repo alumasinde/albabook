@@ -808,7 +808,7 @@ final class BookingPageController
 
     /**
      * First day after $date, within the scan window, with any bookable
-     * slot; stops at the first hit.
+     * slot (the window is loaded once).
      *
      * @param array<string, mixed> $branch
      * @param array<string, mixed> $service
@@ -819,14 +819,16 @@ final class BookingPageController
         if ($day === false) {
             return null;
         }
-        for ($i = 1; $i <= self::NEXT_AVAILABLE_SCAN_DAYS; $i++) {
-            $candidate = $day->modify("+{$i} days")->format('Y-m-d');
-            if ($this->availability->hasAnySlot($tenantId, $branch, $service, $staffId, $candidate, $timezone)) {
-                return $candidate;
-            }
-        }
 
-        return null;
+        return $this->availability->firstAvailableDay(
+            $tenantId,
+            $branch,
+            $service,
+            $staffId,
+            $day->modify('+1 day')->format('Y-m-d'),
+            self::NEXT_AVAILABLE_SCAN_DAYS,
+            $timezone,
+        );
     }
 
     /**

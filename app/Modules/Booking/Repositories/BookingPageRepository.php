@@ -14,6 +14,10 @@ use App\Core\Database\Database;
  */
 final class BookingPageRepository
 {
+    /** hasFreeResource() runs once per candidate slot: prepare it once per connection. */
+    private ?\PDOStatement $freeResourceStmt = null;
+    private ?\PDO $freeResourcePdo = null;
+
     public function __construct(private readonly Database $db) {}
 
     /** @return array<string, mixed>|null */
@@ -179,24 +183,6 @@ final class BookingPageRepository
     }
 
     /**
-     * Effective business-hours windows for a branch on a weekday.
-     *
-     * @return list<array{opens_at: string, closes_at: string}>
-     */
-    public function businessHours(int $tenantId, int $branchId, int $weekday, string $date): array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT opens_at, closes_at FROM business_hours
-             WHERE tenant_id = :t AND branch_id = :b AND weekday = :w
-               AND (effective_from IS NULL OR effective_from <= :d1)
-               AND (effective_to IS NULL OR effective_to >= :d2)',
-        );
-        $stmt->execute(['t' => $tenantId, 'b' => $branchId, 'w' => $weekday, 'd1' => $date, 'd2' => $date]);
-
-        return array_values($stmt->fetchAll());
-    }
-
-    /**
      * All effective business-hours rows for a branch, for the public
      * "Opening hours" card.
      *
@@ -209,50 +195,6 @@ final class BookingPageRepository
              WHERE tenant_id = :t AND branch_id = :b ORDER BY weekday, opens_at',
         );
         $stmt->execute(['t' => $tenantId, 'b' => $branchId]);
-
-        return array_values($stmt->fetchAll());
-    }
-
-    /**
-     * Staff shift windows for a weekday at a branch.
-     *
-     * @param list<int> $staffIds
-     * @return list<array{staff_id: int, starts_at: string, ends_at: string}>
-     */
-    public function staffSchedules(int $tenantId, array $staffIds, int $branchId, int $weekday, string $date): array
-    {
-        if ($staffIds === []) {
-            return [];
-        }
-        $in = implode(',', array_map('intval', $staffIds));
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT staff_id, starts_at, ends_at FROM staff_schedules
-             WHERE tenant_id = :t AND staff_id IN ({$in}) AND branch_id = :b AND weekday = :w
-               AND (effective_from IS NULL OR effective_from <= :d1)
-               AND (effective_to IS NULL OR effective_to >= :d2)",
-        );
-        $stmt->execute(['t' => $tenantId, 'b' => $branchId, 'w' => $weekday, 'd1' => $date, 'd2' => $date]);
-
-        return array_values($stmt->fetchAll());
-    }
-
-    /**
-     * @param list<int> $staffIds
-     * @return list<array{staff_id: int, starts_at: string, ends_at: string}>
-     */
-    public function staffBreaks(int $tenantId, array $staffIds, int $weekday, string $date): array
-    {
-        if ($staffIds === []) {
-            return [];
-        }
-        $in = implode(',', array_map('intval', $staffIds));
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT staff_id, starts_at, ends_at FROM staff_breaks
-             WHERE tenant_id = :t AND staff_id IN ({$in}) AND weekday = :w
-               AND (effective_from IS NULL OR effective_from <= :d1)
-               AND (effective_to IS NULL OR effective_to >= :d2)",
-        );
-        $stmt->execute(['t' => $tenantId, 'w' => $weekday, 'd1' => $date, 'd2' => $date]);
 
         return array_values($stmt->fetchAll());
     }
@@ -302,37 +244,96 @@ final class BookingPageRepository
         return array_values($stmt->fetchAll());
     }
 
-    /** Branch-level schedule override for a local date, if one exists.
-     * @return array{is_closed: int, opens_at: ?string, closes_at: ?string}|null
+    /**
+     * Business hours for every weekday with their effective dates; the
+     * availability engine filters per date in memory, so a 62-day calendar
+     * costs one query instead of one per day.
+     *
+     * @return list<array{weekday: int|string, opens_at: string, closes_at: string, effective_from: ?string, effective_to: ?string}>
      */
-    public function branchOverride(int $tenantId, int $branchId, string $localDate): ?array
+    public function businessHoursAll(int $tenantId, int $branchId): array
     {
         $stmt = $this->db->pdo()->prepare(
-            'SELECT is_closed, opens_at, closes_at FROM schedule_overrides
-              WHERE tenant_id = :t AND branch_id = :b AND local_date = :d',
+            'SELECT weekday, opens_at, closes_at, effective_from, effective_to FROM business_hours
+             WHERE tenant_id = :t AND branch_id = :b',
         );
-        $stmt->execute(['t' => $tenantId, 'b' => $branchId, 'd' => $localDate]);
-        $row = $stmt->fetch();
+        $stmt->execute(['t' => $tenantId, 'b' => $branchId]);
 
-        return $row === false ? null : $row;
+        return array_values($stmt->fetchAll());
     }
 
     /**
-     * Staff-level schedule overrides for a local date.
      * @param list<int> $staffIds
-     * @return list<array{staff_id: int, is_closed: int, opens_at: ?string, closes_at: ?string}>
+     * @return list<array{staff_id: int|string, weekday: int|string, starts_at: string, ends_at: string, effective_from: ?string, effective_to: ?string}>
      */
-    public function staffOverrides(int $tenantId, array $staffIds, string $localDate): array
+    public function staffSchedulesAll(int $tenantId, array $staffIds, int $branchId): array
     {
         if ($staffIds === []) {
             return [];
         }
         $in = implode(',', array_map('intval', $staffIds));
         $stmt = $this->db->pdo()->prepare(
-            "SELECT staff_id, is_closed, opens_at, closes_at FROM schedule_overrides
-              WHERE tenant_id = :t AND staff_id IN ({$in}) AND local_date = :d",
+            "SELECT staff_id, weekday, starts_at, ends_at, effective_from, effective_to FROM staff_schedules
+             WHERE tenant_id = :t AND staff_id IN ({$in}) AND branch_id = :b",
         );
-        $stmt->execute(['t' => $tenantId, 'd' => $localDate]);
+        $stmt->execute(['t' => $tenantId, 'b' => $branchId]);
+
+        return array_values($stmt->fetchAll());
+    }
+
+    /**
+     * @param list<int> $staffIds
+     * @return list<array{staff_id: int|string, weekday: int|string, starts_at: string, ends_at: string, effective_from: ?string, effective_to: ?string}>
+     */
+    public function staffBreaksAll(int $tenantId, array $staffIds): array
+    {
+        if ($staffIds === []) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $staffIds));
+        $stmt = $this->db->pdo()->prepare(
+            "SELECT staff_id, weekday, starts_at, ends_at, effective_from, effective_to FROM staff_breaks
+             WHERE tenant_id = :t AND staff_id IN ({$in})",
+        );
+        $stmt->execute(['t' => $tenantId]);
+
+        return array_values($stmt->fetchAll());
+    }
+
+    /**
+     * Branch closures and special hours between two local dates (inclusive).
+     *
+     * @return list<array{local_date: string, is_closed: int|string, opens_at: ?string, closes_at: ?string}>
+     */
+    public function branchOverridesBetween(int $tenantId, int $branchId, string $fromDate, string $toDate): array
+    {
+        $stmt = $this->db->pdo()->prepare(
+            'SELECT local_date, is_closed, opens_at, closes_at FROM schedule_overrides
+              WHERE tenant_id = :t AND branch_id = :b AND local_date BETWEEN :f AND :to',
+        );
+        $stmt->execute(['t' => $tenantId, 'b' => $branchId, 'f' => $fromDate, 'to' => $toDate]);
+
+        return array_values($stmt->fetchAll());
+    }
+
+    /**
+     * Staff days off and special hours between two local dates (inclusive).
+     *
+     * @param list<int> $staffIds
+     * @return list<array{staff_id: int|string, local_date: string, is_closed: int|string, opens_at: ?string, closes_at: ?string}>
+     */
+    public function staffOverridesBetween(int $tenantId, array $staffIds, string $fromDate, string $toDate): array
+    {
+        if ($staffIds === []) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $staffIds));
+        $stmt = $this->db->pdo()->prepare(
+            "SELECT staff_id, local_date, is_closed, opens_at, closes_at FROM schedule_overrides
+              WHERE tenant_id = :t AND staff_id IN ({$in}) AND local_date BETWEEN :f AND :to
+              ORDER BY id",
+        );
+        $stmt->execute(['t' => $tenantId, 'f' => $fromDate, 'to' => $toDate]);
 
         return array_values($stmt->fetchAll());
     }
@@ -405,8 +406,11 @@ final class BookingPageRepository
         string $localDate,
         int $quantity,
     ): bool {
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT r.id FROM resources r
+        $pdo = $this->db->pdo();
+        if ($this->freeResourceStmt === null || $this->freeResourcePdo !== $pdo) {
+            $this->freeResourcePdo = $pdo;
+            $this->freeResourceStmt = $pdo->prepare(
+                "SELECT r.id FROM resources r
              WHERE r.tenant_id = :t AND r.branch_id = :b AND r.resource_type_id = :rt
                AND r.status = 'active'
                AND NOT EXISTS (SELECT 1 FROM blocked_periods bp
@@ -437,7 +441,9 @@ final class BookingPageRepository
                  + :qty <= r.capacity
                )
              LIMIT 1",
-        );
+            );
+        }
+        $stmt = $this->freeResourceStmt;
         $stmt->execute([
             't' => $tenantId, 'b' => $branchId, 'rt' => $typeId,
             't3' => $tenantId, 't4' => $tenantId,
@@ -448,8 +454,10 @@ final class BookingPageRepository
             't6' => $tenantId, 'ldate' => $localDate,
             'qty' => $quantity,
         ]);
+        $found = $stmt->fetchColumn() !== false;
+        $stmt->closeCursor();
 
-        return $stmt->fetchColumn() !== false;
+        return $found;
     }
 
     /**

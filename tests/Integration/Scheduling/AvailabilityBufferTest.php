@@ -152,8 +152,24 @@ final class AvailabilityBufferTest extends Phase2TestCase
 
     public function testDayAvailabilityShortCircuitsToTheSameAnswer(): void
     {
-        self::assertTrue($this->availability()->hasAnySlot($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, self::DAY, 'Africa/Nairobi'));
+        self::assertSame([self::DAY => true], $this->availability()->availableDays($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, self::DAY, self::DAY, 'Africa/Nairobi'));
         self::assertTrue($this->availability()->slotAvailableForStaff($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, self::DAY, '08:00', 'Africa/Nairobi'));
         self::assertFalse($this->availability()->slotAvailableForStaff($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, self::DAY, '08:10', 'Africa/Nairobi'));
+    }
+
+    public function testCalendarRangeMatchesDayByDaySlots(): void
+    {
+        // A closure, a staff day off and a booking inside a three-day range.
+        $this->insert('schedule_overrides', ['tenant_id' => $this->tenantId, 'branch_id' => $this->branchId, 'local_date' => '2030-01-15', 'is_closed' => 1]);
+        $this->insert('schedule_overrides', ['tenant_id' => $this->tenantId, 'staff_id' => $this->staffId, 'local_date' => '2030-01-16', 'is_closed' => 0, 'opens_at' => '09:00:00', 'closes_at' => '10:15:00']);
+        $this->holds()->create($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, '2030-01-16', '09:00', 'fp-range');
+
+        $days = $this->availability()->availableDays($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, self::DAY, '2030-01-16', 'Africa/Nairobi');
+        self::assertSame(['2030-01-14' => true, '2030-01-15' => false, '2030-01-16' => false], $days);
+        foreach ($days as $date => $open) {
+            $slots = $this->availability()->slots($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, $date, 'Africa/Nairobi');
+            self::assertSame($open, $slots !== [], $date);
+        }
+        self::assertSame('2030-01-17', $this->availability()->firstAvailableDay($this->tenantId, $this->branch(), $this->publicService(), $this->staffId, '2030-01-15', 7, 'Africa/Nairobi'));
     }
 }

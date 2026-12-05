@@ -10,6 +10,7 @@
   "devDependencies": {
     "@fontsource-variable/inter": "5.2.5",
     "@fortawesome/fontawesome-free": "6.7.2",
+    "subset-font": "2.10.0",
     "tailwindcss": "3.4.17"
   }
 }

@@ -2,9 +2,10 @@
 // CSS is compiled separately by the Tailwind CLI (npm run build:css).
 // Everything is served from our own origin: the CSP allows no CDNs.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildIcons } from './build-icons.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'assets');
@@ -29,9 +30,10 @@ for (const file of readdirSync(interFiles)) {
   }
 }
 
-// Font Awesome Free: CSS references ../webfonts, so keep that layout.
-copy('node_modules/@fortawesome/fontawesome-free/css/all.min.css', 'vendor/fontawesome/css/all.min.css');
-copy('node_modules/@fortawesome/fontawesome-free/webfonts', 'vendor/fontawesome/webfonts');
+// Font Awesome Free, trimmed to the icons the app uses (scripts/build-icons.mjs).
+// The CSS references ../webfonts, so keep that layout.
+rmSync(join(out, 'vendor/fontawesome'), { recursive: true, force: true });
+await buildIcons(root, out);
 
 // Version manifest: content hash per asset, read once per request by
 // App\Core\View\AssetVersions (no per-request file hashing).

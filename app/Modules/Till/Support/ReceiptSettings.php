@@ -12,7 +12,12 @@ namespace App\Modules\Till\Support;
  */
 final class ReceiptSettings
 {
-    /** Header mark choices: a Font Awesome icon, the business initial, or nothing. */
+    /**
+     * Header mark choices: a Font Awesome icon, the business initial, or
+     * nothing. The receipt renders "fa-<key>", so the icon build keeps:
+     * fa-spa fa-scissors fa-hand-sparkles fa-leaf fa-gem fa-star fa-heart
+     * fa-dumbbell fa-tooth fa-user-doctor
+     */
     public const LOGOS = [
         'spa' => 'Lotus (spa)',
         'scissors' => 'Scissors',

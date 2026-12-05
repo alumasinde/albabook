@@ -197,21 +197,10 @@ final class PublicBookingApiController
             return ApiResponse::error('VALIDATION_FAILED', "Range may not exceed {$maxRange} days.", 422, ['to' => 'Range too large.']);
         }
 
+        // One load for the whole range, not one per day.
         $days = [];
-        while ($cursor <= $last) {
-            $date = $cursor->format('Y-m-d');
-            $days[] = [
-                'date' => $date,
-                'available' => $this->availability->hasAnySlot(
-                    (int) $tenant['id'],
-                    $branch,
-                    $service,
-                    $staffId,
-                    $date,
-                    $branchTz,
-                ),
-            ];
-            $cursor = $cursor->modify('+1 day');
+        foreach ($this->availability->availableDays((int) $tenant['id'], $branch, $service, $staffId, $from, $to, $branchTz) as $date => $open) {
+            $days[] = ['date' => $date, 'available' => $open];
         }
 
         return ApiResponse::ok([

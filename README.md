@@ -83,7 +83,7 @@ cp .env.example .env
 docker compose up -d --build
 docker compose exec app composer install
 docker compose exec app php bin/console key:generate
-docker compose exec app php bin/console migrate          # 31 migrations (000–030)
+docker compose exec app php bin/console migrate          # 32 migrations (000–031)
 docker compose exec app php bin/console db:seed          # permissions, role templates, plans, tenant status policies
 docker compose exec app php bin/console platform:admin --email=you@example.com --first-name=You --last-name=Admin
 docker compose exec app php bin/console demo:seed        # optional demo business (local only)
@@ -91,6 +91,10 @@ npm ci && npm run build                                  # CSS, JS, fonts and ic
 ```
 
 MySQL is also exposed on `localhost:33060` (`DB_FORWARD_PORT`).
+
+Icons: the build ships only the Font Awesome icons the app uses
+(`scripts/build-icons.mjs`). Write new icon classes in full (`fa-scissors`)
+and rebuild; a misspelt icon name fails the build instead of showing a blank.
 
 ### Without Docker
 
