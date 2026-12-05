@@ -8,14 +8,11 @@ namespace App\Shared\Support;
  * Cryptographically secure tokens and their storage hashes.
  *
  * Rule used across AlbaBook: hand the plaintext token to the user once, store
- * only hashToken() of it (reset links, invitations, hold tokens, booking
+ * only its SHA-256 hash (reset links, invitations, hold tokens, booking
  * management links — booking-engine.md §15).
  */
 final class TokenGenerator
 {
-    /** Crockford Base32 without I, L, O, U (booking-engine.md §15). */
-    public const REFERENCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-
     /** URL-safe random token with $bytes of entropy (default 32 bytes = 256 bits). */
     public function randomToken(int $bytes = 32): string
     {
@@ -24,36 +21,6 @@ final class TokenGenerator
         }
 
         return self::base64Url(random_bytes($bytes));
-    }
-
-    /** SHA-256 hex digest for storage; compare with hash_equals(). */
-    public function hashToken(string $token): string
-    {
-        return hash('sha256', $token);
-    }
-
-    /** 8-character booking reference, e.g. "7K3Q9XPM" (display as AB-7K3Q-9XPM). */
-    public function bookingReference(int $length = 8): string
-    {
-        $alphabet = self::REFERENCE_ALPHABET;
-        $max = strlen($alphabet) - 1;
-        $reference = '';
-        for ($i = 0; $i < $length; $i++) {
-            $reference .= $alphabet[random_int(0, $max)];
-        }
-
-        return $reference;
-    }
-
-    /** Normalise customer-typed references: case-insensitive, I/L→1, O→0, separators dropped. */
-    public static function normaliseReference(string $input): string
-    {
-        $value = strtoupper(preg_replace('/[\s-]+/', '', $input) ?? '');
-        if (str_starts_with($value, 'AB') && strlen($value) === 10) {
-            $value = substr($value, 2);
-        }
-
-        return strtr($value, ['I' => '1', 'L' => '1', 'O' => '0']);
     }
 
     /** Six-digit numeric OTP (auth.md §11). */

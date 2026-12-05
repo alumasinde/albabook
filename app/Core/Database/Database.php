@@ -26,11 +26,6 @@ final class Database
         return $this->pdo ??= $this->connect();
     }
 
-    public function isConnected(): bool
-    {
-        return $this->pdo !== null;
-    }
-
     public function disconnect(): void
     {
         $this->pdo = null;

@@ -499,7 +499,8 @@ final class PublicBookingApiController
         }
 
         $body = $request->body();
-        $reference = strtoupper(trim((string) ($body['reference'] ?? '')));
+        // Customers type references with spaces or dashes ("QKFQ-RJZA"); compare the bare code.
+        $reference = strtoupper((string) preg_replace('/[\s-]+/', '', is_scalar($body['reference'] ?? null) ? (string) $body['reference'] : ''));
         $contact = mb_strtolower(trim((string) ($body['contact'] ?? '')));
 
         if (strlen($reference) === 8 && $contact !== '') {

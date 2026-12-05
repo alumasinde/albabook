@@ -166,28 +166,6 @@ final class ResourceRepository
         return (int) $this->db->pdo()->lastInsertId();
     }
 
-    /** RESTRICT refs to a type: resources and service_resource_requirements. */
-    public function typeReferenceCount(int $tenantId, int $typeId): int
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT (SELECT COUNT(*) FROM resources WHERE tenant_id = :t1 AND resource_type_id = :s1)
-              + (SELECT COUNT(*) FROM service_resource_requirements WHERE tenant_id = :t2 AND resource_type_id = :s2)',
-        );
-        $stmt->execute([
-            't1' => $tenantId, 's1' => $typeId,
-            't2' => $tenantId, 's2' => $typeId,
-        ]);
-
-        return (int) $stmt->fetchColumn();
-    }
-
-    public function deleteType(int $tenantId, int $typeId): void
-    {
-        $this->db->pdo()->prepare(
-            'DELETE FROM resource_types WHERE tenant_id = :t AND id = :i',
-        )->execute(['t' => $tenantId, 'i' => $typeId]);
-    }
-
     /* -------------------------------------------------------- branch lookup */
 
     /** Active branches for the assignment dropdown.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Tenants\Controllers;
+namespace App\Modules\Onboarding\Controllers;
 
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;

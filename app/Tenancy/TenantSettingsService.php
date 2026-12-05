@@ -60,16 +60,4 @@ final class TenantSettingsService
 
         return is_array($raw) ? $raw : [];
     }
-
-    /** @param array<string, mixed> $values */
-    public function mergePreferences(int $tenantId, array $values): void
-    {
-        $preferences = array_replace($this->preferences($tenantId), $values);
-        $this->db->pdo()->prepare(
-            'UPDATE tenant_settings SET preferences = :preferences WHERE tenant_id = :tenant_id',
-        )->execute([
-            'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
-            'tenant_id' => $tenantId,
-        ]);
-    }
 }

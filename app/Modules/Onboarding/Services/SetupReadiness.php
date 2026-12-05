@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Tenants\Services;
+namespace App\Modules\Onboarding\Services;
 
 use App\Core\Database\Database;
 

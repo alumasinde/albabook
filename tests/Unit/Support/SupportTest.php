@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Support;
 
 use App\Core\Http\RequestContext;
-use App\Shared\Enums\AppointmentStatus;
-use App\Shared\Enums\TenantStatus;
 use App\Shared\I18n\Translator;
 use App\Shared\Support\TokenGenerator;
 use App\Shared\Support\TrustedProxies;
@@ -23,27 +21,12 @@ final class SupportTest extends TestCase
 
         self::assertNotSame($a, $b);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $a);
-        self::assertSame(64, strlen($tokens->hashToken($a)));
     }
 
     public function testTooLittleEntropyIsRefused(): void
     {
         $this->expectException(\InvalidArgumentException::class);
         (new TokenGenerator())->randomToken(8);
-    }
-
-    public function testBookingReferencesUseCrockfordAlphabet(): void
-    {
-        $tokens = new TokenGenerator();
-        for ($i = 0; $i < 200; $i++) {
-            self::assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{8}$/', $tokens->bookingReference());
-        }
-    }
-
-    public function testTypedReferencesAreNormalised(): void
-    {
-        self::assertSame('7K3Q9XPM', TokenGenerator::normaliseReference('ab-7k3q-9xpm'));
-        self::assertSame('10000011', TokenGenerator::normaliseReference('IO00 00L1'));
     }
 
     public function testNumericCodeIsZeroPadded(): void
@@ -91,18 +74,5 @@ final class SupportTest extends TestCase
         $translator = new Translator(dirname(__DIR__, 3) . '/lang', 'en', new RequestContext());
 
         self::assertSame('../../config/app.key', $translator->trans('../../config/app.key'));
-    }
-
-    public function testTenantLifecycleTransitions(): void
-    {
-        self::assertTrue(TenantStatus::Trial->canTransitionTo(TenantStatus::Active));
-        self::assertFalse(TenantStatus::Archived->canTransitionTo(TenantStatus::Active));
-        self::assertFalse(TenantStatus::Pending->canTransitionTo(TenantStatus::Suspended));
-    }
-
-    public function testOnlyPendingConfirmedAndCheckedInBlockTime(): void
-    {
-        self::assertSame(['pending', 'confirmed', 'checked_in', 'in_service'], AppointmentStatus::timeBlockingValues());
-        self::assertFalse(AppointmentStatus::Cancelled->blocksTime());
     }
 }

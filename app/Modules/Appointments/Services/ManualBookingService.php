@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Appointments\Services;
 
+use App\Core\Config\Config;
 use App\Core\Database\Database;
 use App\Core\Database\IsolationLevel;
 use App\Modules\Appointments\Repositories\AppointmentRepository;
@@ -39,7 +40,20 @@ final class ManualBookingService
         private readonly TillRepository $till,
         private readonly AvailabilityService $availability,
         private readonly BookingHoldRepository $holds,
+        // Optional so hand-built instances (tests, workers) keep the spec
+        // defaults: 3 attempts, 5 s lock wait (booking-engine.md §20).
+        private readonly ?Config $config = null,
     ) {}
+
+    private function txAttempts(): int
+    {
+        return $this->config?->int('booking.booking_tx_max_attempts', 3) ?? 3;
+    }
+
+    private function txLockWaitSeconds(): int
+    {
+        return $this->config?->int('booking.booking_lock_wait_timeout_s', 5) ?? 5;
+    }
 
     /**
      * @param array{name: string, phone: ?string, email: ?string, notes: ?string} $customer
@@ -432,7 +446,7 @@ final class ManualBookingService
                 'manage_token' => $manageToken,
                 'existing' => false,
             ];
-        }, IsolationLevel::ReadCommitted);
+        }, IsolationLevel::ReadCommitted, $this->txAttempts(), $this->txLockWaitSeconds());
     }
 
     /**
@@ -778,7 +792,7 @@ final class ManualBookingService
                 'status' => (string) $locked['status'],
                 'version' => $newVersion,
             ];
-        }, IsolationLevel::ReadCommitted);
+        }, IsolationLevel::ReadCommitted, $this->txAttempts(), $this->txLockWaitSeconds());
     }
 
     /** Branch timezone for reschedule (the appointment keeps its branch). */

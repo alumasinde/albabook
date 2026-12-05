@@ -48,22 +48,6 @@ final class MfaRepository
         return $stmt->fetch() ?: null;
     }
 
-    /** @return array<string, mixed>|null newest unconfirmed factor (enrollment in progress) */
-    public function unconfirmedFactor(MfaSubject $subject, int $ownerId): ?array
-    {
-        $table = $subject->factorTable();
-        $owner = $subject->ownerColumn();
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT id, label, secret_encrypted, created_at
-             FROM {$table}
-             WHERE {$owner} = :owner_id AND confirmed_at IS NULL
-             ORDER BY id DESC LIMIT 1",
-        );
-        $stmt->execute(['owner_id' => $ownerId]);
-
-        return $stmt->fetch() ?: null;
-    }
-
     public function hasConfirmedFactor(MfaSubject $subject, int $ownerId): bool
     {
         return $this->confirmedFactor($subject, $ownerId) !== null;

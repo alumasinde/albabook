@@ -7,10 +7,10 @@ namespace Tests\Integration\Scheduling;
 use App\Core\Application;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
-use App\Shared\Money\ArrayCurrencyCatalog;
 use App\Shared\Money\Currency;
 use App\Shared\Money\CurrencyCatalog;
 use Tests\Integration\Support\Phase2TestCase;
+use Tests\Support\ArrayCurrencyCatalog;
 
 /**
  * End-to-end booking page flow over HTTP (book.* host): pick a time → hold

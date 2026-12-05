@@ -25,9 +25,4 @@ final readonly class TenantContext
         public ?string $supportReason = null,
         public ?\DateTimeImmutable $supportExpiresAt = null,
     ) {}
-
-    public function isSupportSession(): bool
-    {
-        return $this->actorType === 'support_session';
-    }
 }

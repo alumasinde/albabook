@@ -9,7 +9,7 @@ use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Modules\Auth\Context\MembershipContext;
 use App\Modules\Booking\Repositories\BookingEditorRepository;
-use App\Modules\Tenants\Services\SetupReadiness;
+use App\Modules\Onboarding\Services\SetupReadiness;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Support\HostMap;
 use App\Shared\Support\UuidFactory;

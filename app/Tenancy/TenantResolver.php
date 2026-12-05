@@ -28,26 +28,6 @@ final class TenantResolver
         return $this->context($tenant);
     }
 
-    public function forSlug(string $slug, string $actorType = 'public'): TenantContext
-    {
-        $tenant = $this->tenants->findBySlug($slug);
-        if ($tenant === null) {
-            throw new TenantNotFoundException();
-        }
-
-        return $this->context($tenant, $actorType);
-    }
-
-    public function forDomain(string $normalisedDomain): TenantContext
-    {
-        $tenant = $this->tenants->findByDomain($normalisedDomain);
-        if ($tenant === null) {
-            throw new TenantNotFoundException();
-        }
-
-        return $this->context($tenant, 'public');
-    }
-
     public function forSupport(SupportAccess $access): TenantContext
     {
         $tenant = $this->tenants->findById($access->tenantId);

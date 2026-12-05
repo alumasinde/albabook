@@ -85,7 +85,7 @@ Format: **context → decision → consequences.** Status is *Accepted* unless n
 - **Context:** `plan.md` §5.5 said statuses are "configurable"; `multi-tenancy.md` used an `ENUM` and a hardcoded policy array.
 - **Decision:** The set of statuses is a fixed, code-level state machine (`pending`, `trial`, `active`, `suspended`, `cancelled`, `archived`) because code branches on them. What each status *allows* is data: `tenant_status_policies (status, operation, allowed)`, editable by platform admins, cached, with code defaults. See `multi-tenancy.md` §3.
 - **Consequences:** Adding a new status is a code change and a migration; changing what a status permits is not.
-- **Amended by D-023:** the status set is stored in the `tenant_statuses` lookup table (referenced by `tenants.status` and `tenant_status_policies.status`) instead of two copies of the same `ENUM`. It is still a code-level state machine: the PHP enum mirrors the seeded codes.
+- **Amended by D-023:** the status set is stored in the `tenant_statuses` lookup table (referenced by `tenants.status` and `tenant_status_policies.status`) instead of two copies of the same `ENUM`. Transitions are enforced in code (`TenantLifecycleService`); the codes and `is_terminal` live only in the lookup table.
 
 ### D-011 Platform support access is explicit and audited
 
@@ -198,7 +198,7 @@ Format: **context → decision → consequences.** Status is *Accepted* unless n
   - `name` is only the English default; the UI translates via `lookup.<table>.<code>` keys (D-017).
   - Rows are seeded in the migration (`000_reference_data.sql`) because the schema depends on them; they are not seeders.
   - Codes are never renamed or deleted once used; retire with `is_active = FALSE`.
-  - Where code branches on the values, a PHP backed enum mirrors the codes and a test asserts the enum equals the seeded rows.
+  - Code reads behaviour from the table itself (e.g. `JOIN appointment_statuses ast ON ast.code = a.status AND ast.blocks_time`) rather than from a PHP copy of the codes; translations and config that mirror a lookup are checked against the seeded rows by `LookupEnumMirrorTest`. (Amended 5 Dec 2026: the unused PHP enums were removed.)
 
   Resulting lookups:
 

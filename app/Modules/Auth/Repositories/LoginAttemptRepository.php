@@ -26,39 +26,4 @@ final class LoginAttemptRepository
             'ua' => mb_substr($userAgent, 0, 255),
         ]);
     }
-
-    public function recentFailuresForEmail(string $email, int $minutes): int
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT COUNT(*) FROM login_attempts
-             WHERE email = :email AND successful = 0
-               AND attempted_at > UTC_TIMESTAMP() - INTERVAL :minutes MINUTE',
-        );
-        $stmt->bindValue('email', $email);
-        $stmt->bindValue('minutes', max(1, $minutes), \PDO::PARAM_INT);
-        $stmt->execute();
-
-        return (int) $stmt->fetchColumn();
-    }
-
-    public function recentFailuresForIp(string $ipAddress, int $minutes): int
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT COUNT(*) FROM login_attempts
-             WHERE ip_address = :ip AND successful = 0
-               AND attempted_at > UTC_TIMESTAMP() - INTERVAL :minutes MINUTE',
-        );
-        $stmt->bindValue('ip', $ipAddress);
-        $stmt->bindValue('minutes', max(1, $minutes), \PDO::PARAM_INT);
-        $stmt->execute();
-
-        return (int) $stmt->fetchColumn();
-    }
-
-    /** Housekeeping for a scheduled job. */
-    public function pruneOlderThanDays(int $days): void
-    {
-        $this->db->pdo()->prepare('DELETE FROM login_attempts WHERE attempted_at < UTC_TIMESTAMP() - INTERVAL :days DAY')
-            ->execute(['days' => max(1, $days)]);
-    }
 }

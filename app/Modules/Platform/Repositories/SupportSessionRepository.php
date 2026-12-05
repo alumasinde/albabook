@@ -71,23 +71,6 @@ final class SupportSessionRepository
     }
 
     /** @return array<string, mixed>|null */
-    public function findActiveById(int $id): ?array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT s.id, s.uuid, s.platform_user_id, s.tenant_id, s.reason, s.scope,
-                    s.started_at, s.expires_at, s.ended_at,
-                    t.name AS tenant_name, t.slug AS tenant_slug, t.status AS tenant_status
-             FROM support_access_sessions s
-             INNER JOIN tenants t ON t.id = s.tenant_id
-             WHERE s.id = :id AND s.ended_at IS NULL AND s.expires_at > UTC_TIMESTAMP()
-             LIMIT 1',
-        );
-        $stmt->execute(['id' => $id]);
-
-        return $stmt->fetch() ?: null;
-    }
-
-    /** @return array<string, mixed>|null */
     public function findActiveByUuid(string $uuid): ?array
     {
         $stmt = $this->db->pdo()->prepare(

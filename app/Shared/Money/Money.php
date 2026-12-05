@@ -38,44 +38,6 @@ final readonly class Money
         return new self($this->amountMinor - $other->amountMinor, $this->currency);
     }
 
-    public function multiply(int $quantity): self
-    {
-        return new self($this->amountMinor * $quantity, $this->currency);
-    }
-
-    /**
-     * Share of this amount in basis points (1600 = 16%), rounded half up.
-     * Integer-only, so no float rounding can creep into tax or deposits.
-     */
-    public function percentageBasisPoints(int $basisPoints): self
-    {
-        return new self(intdiv($this->amountMinor * $basisPoints + 5000, 10000), $this->currency);
-    }
-
-    /**
-     * Tax contained in a tax-inclusive amount: round(gross × rate / (10000 + rate)),
-     * half up (booking-engine.md §13, decisions.md D-015).
-     */
-    public function inclusiveTaxBasisPoints(int $basisPoints): self
-    {
-        if ($basisPoints <= 0) {
-            return self::zero($this->currency);
-        }
-        $denominator = 10000 + $basisPoints;
-
-        return new self(intdiv(2 * $this->amountMinor * $basisPoints + $denominator, 2 * $denominator), $this->currency);
-    }
-
-    public function equals(self $other): bool
-    {
-        return $this->currency === $other->currency && $this->amountMinor === $other->amountMinor;
-    }
-
-    public function isNegative(): bool
-    {
-        return $this->amountMinor < 0;
-    }
-
     private function assertSameCurrency(self $other): void
     {
         if ($this->currency !== $other->currency) {

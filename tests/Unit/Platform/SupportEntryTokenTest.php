@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Platform;
 
 use App\Modules\Platform\Support\SupportEntryToken;
-use App\Shared\Time\FrozenClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FrozenClock;
 
 final class SupportEntryTokenTest extends TestCase
 {

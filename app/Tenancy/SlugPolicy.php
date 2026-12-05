@@ -59,13 +59,4 @@ final class SlugPolicy
 
         return $slug;
     }
-
-    /** @return list<string> */
-    public function reserved(): array
-    {
-        /** @var list<string> $reserved */
-        $reserved = $this->config->array('tenancy.reserved_slugs');
-
-        return $reserved;
-    }
 }

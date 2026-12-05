@@ -80,14 +80,6 @@ final class Response
         return $clone;
     }
 
-    public function withoutHeader(string $name): self
-    {
-        $clone = clone $this;
-        unset($clone->headers[self::normaliseName($name)]);
-
-        return $clone;
-    }
-
     public function withCookie(Cookie $cookie): self
     {
         $clone = clone $this;

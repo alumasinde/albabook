@@ -108,6 +108,5 @@ final class DatabaseSessionTest extends DatabaseTestCase
     public function testDatabaseClassIsTheOnlyConnectionPath(): void
     {
         self::assertInstanceOf(Database::class, $this->db);
-        self::assertTrue($this->db->isConnected());
     }
 }

@@ -59,12 +59,6 @@ final class Router
         };
     }
 
-    /** @return list<Route> */
-    public function routesFor(HostGroup $group): array
-    {
-        return $this->routes[$group->value] ?? [];
-    }
-
     private function dispatcher(HostGroup $group): Dispatcher
     {
         return $this->dispatchers[$group->value] ??= simpleDispatcher(

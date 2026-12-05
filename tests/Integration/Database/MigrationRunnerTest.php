@@ -36,7 +36,6 @@ final class MigrationRunnerTest extends DatabaseTestCase
         $applied = $runner->migrate();
 
         self::assertSame(array_keys($runner->files()), $applied);
-        self::assertSame(0, $runner->pendingCount());
         foreach ($runner->status() as $status) {
             self::assertSame(MigrationStatus::APPLIED, $status->state, $status->version);
         }

@@ -140,47 +140,6 @@ final class DashboardRepository
     }
 
     /**
-     * Booked revenue: confirmed/checked_in/completed totals in the period.
-     * @param array<int>|null $branchIds
-     */
-    public function bookedMinor(int $tenantId, ?array $branchIds, string $fromUtc, string $toUtc): int
-    {
-        $params = ['t' => $tenantId, 'f' => $fromUtc, 'to' => $toUtc];
-        $scope = $this->scopeSql($branchIds, $params);
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT COALESCE(SUM(total_amount_minor), 0) FROM appointments
-              WHERE tenant_id = :t AND status IN ('confirmed', 'checked_in', 'in_service', 'completed')
-                AND start_at >= :f AND start_at < :to{$scope}",
-        );
-        $stmt->execute($params);
-
-        return (int) $stmt->fetchColumn();
-    }
-
-    /**
-     * Appointment counts bucketed by local date for charts.
-     * @param array<int>|null $branchIds
-     * @return array<string, int> date => count
-     */
-    public function bookingsByDay(int $tenantId, ?array $branchIds, string $fromUtc, string $toUtc): array
-    {
-        $params = ['t' => $tenantId, 'f' => $fromUtc, 'to' => $toUtc];
-        $scope = $this->scopeSql($branchIds, $params);
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT start_at FROM appointments
-              WHERE tenant_id = :t AND start_at >= :f AND start_at < :to{$scope}",
-        );
-        $stmt->execute($params);
-        $out = [];
-        foreach ($stmt->fetchAll() as $row) {
-            $key = (string) $row['start_at'];
-            $out[$key] = ($out[$key] ?? 0) + 1;
-        }
-
-        return $out;
-    }
-
-    /**
      * @param array<int>|null $branchIds
      * @return list<array<string, mixed>>
      */
@@ -206,27 +165,5 @@ final class DashboardRepository
         $stmt->execute($params);
 
         return array_values($stmt->fetchAll());
-    }
-
-    /**
-     * New customers whose first appointment falls in the period (dashboard.md §2).
-     * @param array<int>|null $branchIds
-     */
-    public function newCustomers(int $tenantId, ?array $branchIds, string $fromUtc, string $toUtc): int
-    {
-        $params = ['t' => $tenantId, 'f' => $fromUtc, 'to' => $toUtc];
-        $scope = $this->scopeSql($branchIds, $params, 'a.branch_id');
-        $stmt = $this->db->pdo()->prepare(
-            "SELECT COUNT(DISTINCT a.customer_id) FROM appointments a
-              WHERE a.tenant_id = :t AND a.customer_id IS NOT NULL
-                AND a.start_at >= :f AND a.start_at < :to
-                AND NOT EXISTS (
-                    SELECT 1 FROM appointments prev
-                     WHERE prev.tenant_id = a.tenant_id AND prev.customer_id = a.customer_id
-                       AND prev.start_at < :f){$scope}",
-        );
-        $stmt->execute($params);
-
-        return (int) $stmt->fetchColumn();
     }
 }

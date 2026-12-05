@@ -3,11 +3,8 @@
 declare(strict_types=1);
 
 return [
-    'home_title' => 'Platform administration',
-    'home_body' => 'Tenant management, plans and audit logs arrive in later phases. Admin access uses its own sign-in and never grants tenant access.',
     'kpi_tenants' => 'Active tenants',
     'kpi_trials' => 'Trials',
-    'kpi_failures' => 'Delivery failures (24h)',
 
     'login_title' => 'Platform sign-in',
     'login_subtitle' => 'Administrator access only. Tenant accounts cannot sign in here.',
@@ -22,7 +19,6 @@ return [
     'dashboard_subtitle' => 'Tenant directory, account status and audited support access.',
     'kpi_total' => 'All tenants',
     'kpi_pending' => 'Pending',
-    'kpi_suspended' => 'Suspended',
     'tenants' => 'Tenants',
     'tenants_empty' => 'No tenants yet',
     'tenants_empty_body' => 'Businesses appear here after registration.',
@@ -50,7 +46,6 @@ return [
     'support_invalid' => 'Choose a business and describe the reason (10 characters or more).',
     'support_denied' => 'That support session could not be started.',
     'support_ended_status' => 'Support session ended.',
-    'support_enter_title' => 'Support session',
     'support_read_only_status' => 'Read-only support session',
     'support_write_status' => 'Support session with write access',
     'support_banner_reason' => 'Reason: :reason',

@@ -10,10 +10,10 @@ use App\Modules\Billing\Services\SubscriptionBillingService;
 use App\Modules\Payments\Mpesa\DarajaClient;
 use App\Shared\Http\AppUrl;
 use App\Shared\Http\HttpClient;
-use App\Shared\Mail\ArrayMailer;
 use App\Shared\Time\SystemClock;
 use Psr\Log\NullLogger;
 use Tests\Integration\Support\Phase2TestCase;
+use Tests\Support\RecordingMailer;
 
 /**
  * AlbaBook's own subscription billing (update.md 6.5): trial expiry to
@@ -28,13 +28,13 @@ final class SubscriptionBillingTest extends Phase2TestCase
 
     private SubscriptionBillingService $billing;
     private FeatureGate $features;
-    private ArrayMailer $mailer;
+    private RecordingMailer $mailer;
 
     protected function setUp(): void
     {
         parent::setUp();
         (new PlanSeeder($this->db, $this->uuids))->run();
-        $this->mailer = new ArrayMailer();
+        $this->mailer = new RecordingMailer();
         $this->billing = new SubscriptionBillingService(
             $this->db,
             $this->config,
@@ -60,7 +60,7 @@ final class SubscriptionBillingTest extends Phase2TestCase
         self::assertNotNull($sub['trial_reminder_sent_at'], 'the reminder fires on the same pass (trial already ending)');
         self::assertFalse($this->features->enabled($tenantId, 'custom_booking_domain'));
         self::assertFalse($this->features->underLimit($tenantId, 'monthly_bookings', 0));
-        self::assertNotEmpty($this->mailer->messages());
+        self::assertNotEmpty($this->mailer->messages);
     }
 
     public function testExpiredTrialWithChosenPlanIssuesActivationInvoice(): void

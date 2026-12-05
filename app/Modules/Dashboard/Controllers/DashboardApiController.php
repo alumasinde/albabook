@@ -19,7 +19,7 @@ final class DashboardApiController
 {
     public function __construct(
         private readonly DashboardMetricsService $metrics,
-        private readonly \App\Modules\Tenants\Services\SetupReadiness $readiness,
+        private readonly \App\Modules\Onboarding\Services\SetupReadiness $readiness,
     ) {}
 
     /** @param array<string, string> $params */

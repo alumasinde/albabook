@@ -112,17 +112,6 @@ final class DateTimeService
         return $this->clock->now()->setTimezone(self::zone($timezone))->format('Y-m-d');
     }
 
-    /** ISO-8601 weekday (1 = Monday … 7 = Sunday) of a local date. */
-    public static function isoWeekday(string $date): int
-    {
-        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, self::utc());
-        if ($parsed === false) {
-            throw new \InvalidArgumentException('Invalid date.');
-        }
-
-        return (int) $parsed->format('N');
-    }
-
     /**
      * If the same wall-clock time also occurs one hour earlier in UTC terms
      * (fall-back overlap), return the earlier instant.

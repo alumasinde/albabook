@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Money;
 
-use App\Shared\Money\ArrayCurrencyCatalog;
 use App\Shared\Money\Currency;
 use App\Shared\Money\CurrencyFormatter;
 use App\Shared\Money\Money;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ArrayCurrencyCatalog;
 
 final class MoneyAndFormatterTest extends TestCase
 {
@@ -77,21 +77,6 @@ final class MoneyAndFormatterTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         (new Money(100, 'KES'))->add(new Money(100, 'UGX'));
-    }
-
-    public function testInclusiveVatIsExtractedWithIntegerRounding(): void
-    {
-        // KSh 1,160.00 including 16% VAT contains exactly KSh 160.00 of tax.
-        self::assertSame(16000, (new Money(116000, 'KES'))->inclusiveTaxBasisPoints(1600)->amountMinor);
-        // KSh 1,000.00 incl. 16% → 137.931… → 137.93
-        self::assertSame(13793, (new Money(100000, 'KES'))->inclusiveTaxBasisPoints(1600)->amountMinor);
-        self::assertSame(0, (new Money(100000, 'KES'))->inclusiveTaxBasisPoints(0)->amountMinor);
-    }
-
-    public function testPercentageForDeposits(): void
-    {
-        // 30% deposit of KSh 2,500 = KSh 750
-        self::assertSame(75000, (new Money(250000, 'KES'))->percentageBasisPoints(3000)->amountMinor);
     }
 
     public function testUnknownCurrencyFails(): void

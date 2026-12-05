@@ -6,10 +6,10 @@ clinics and other service businesses in Kenya, by AlbaTech Solutions.
 Core PHP 8.3 · MySQL 8 · Twig · Tailwind · vanilla JS. Specifications live in
 [`docs/`](docs/), starting with [`docs/plan.md`](docs/plan.md) and the
 decision log [`docs/decisions.md`](docs/decisions.md). What is built and what
-is left is tracked in [`update.md`](update.md); production setup is in
+is left is tracked in [`docs/update.md`](docs/update.md); production setup is in
 [`docs/deployment.md`](docs/deployment.md).
 
-**Status:** every launch (P0) item in `update.md` is built. Before going live,
+**Status:** every launch (P0) item in `docs/update.md` is built. Before going live,
 run the test suite on MySQL 8, do one Safaricom sandbox payment end to end, and
 spot-check the booking page on a phone over 3G.
 

@@ -91,11 +91,6 @@ final class MigrationRunner
         return $result;
     }
 
-    public function pendingCount(): int
-    {
-        return count(array_filter($this->status(), static fn(MigrationStatus $s): bool => $s->state === MigrationStatus::PENDING));
-    }
-
     /**
      * Drop every table, view and trigger in the database. Local/testing only;
      * the console command enforces the environment check.

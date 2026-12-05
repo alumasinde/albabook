@@ -102,30 +102,4 @@ final class SessionRepository
         }
         $this->db->pdo()->prepare($sql)->execute($params);
     }
-
-    /** @return array<string, mixed>|null session owned by this user */
-    public function findOwned(int $sessionId, int $userId): ?array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT id, ip_address, user_agent, created_at, last_seen_at, revoked_at
-             FROM user_sessions WHERE id = :id AND user_id = :user_id LIMIT 1',
-        );
-        $stmt->execute(['id' => $sessionId, 'user_id' => $userId]);
-
-        return $stmt->fetch() ?: null;
-    }
-
-    /** @return list<array<string, mixed>> */
-    public function listActiveForUser(int $userId): array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT s.id, s.ip_address, s.user_agent, s.created_at, s.last_seen_at, s.mfa_verified_at
-             FROM user_sessions s
-             WHERE s.user_id = :user_id AND s.revoked_at IS NULL
-             ORDER BY s.last_seen_at DESC',
-        );
-        $stmt->execute(['user_id' => $userId]);
-
-        return array_values($stmt->fetchAll());
-    }
 }

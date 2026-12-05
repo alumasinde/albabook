@@ -60,12 +60,6 @@ final class UserRepository
         )->execute(['verified_at' => $verifiedAt, 'id' => $userId]);
     }
 
-    public function updateEmail(int $userId, string $email): void
-    {
-        $this->db->pdo()->prepare('UPDATE users SET email = :email WHERE id = :id')
-            ->execute(['email' => strtolower($email), 'id' => $userId]);
-    }
-
     /** The instant until which TOTP verification is locked for this user. */
     public function mfaLockedUntil(int $userId): ?string
     {

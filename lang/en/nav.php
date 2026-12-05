@@ -25,7 +25,6 @@ return [
     'settings' => 'Settings',
     'components' => 'Components',
     'platform' => 'Platform',
-    'tenants' => 'Tenants',
     'plans' => 'Plans',
     'leads' => 'Demo requests',
     'audit_logs' => 'Audit logs',

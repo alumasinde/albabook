@@ -31,9 +31,6 @@ return [
     // cannot park a domain another business actually owns.
     'domain_claim_ttl_hours' => 72,
 
-    // Old slugs keep redirecting and stay unclaimable (multi-tenancy.md §4).
-    'history_redirect_months' => 12,
-
     'support' => [
         'default_minutes' => 60,
         'max_minutes' => 240,

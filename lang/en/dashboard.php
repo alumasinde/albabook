@@ -21,8 +21,4 @@ return [
     'upgrade_title' => 'Upgrade to Pro',
     'upgrade_body' => 'Get advanced features like marketing tools, loyalty programs and more.',
     'upgrade_cta' => 'Upgrade Now',
-    'kpi_appointments_today' => 'Today\'s Appointments',
-    'kpi_customers' => 'Total Customers',
-    'kpi_revenue_month' => 'This Month Revenue',
-    'kpi_pending' => 'Pending Confirmations',
 ];

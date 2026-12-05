@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Time;
 
 use App\Shared\Time\DateTimeService;
-use App\Shared\Time\FrozenClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FrozenClock;
 
 final class DateTimeServiceTest extends TestCase
 {
@@ -81,12 +81,6 @@ final class DateTimeServiceTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->time->localToUtc('2026-11-21', '25:00', 'Africa/Nairobi');
-    }
-
-    public function testIsoWeekday(): void
-    {
-        self::assertSame(6, DateTimeService::isoWeekday('2026-11-21')); // Saturday
-        self::assertSame(7, DateTimeService::isoWeekday('2026-11-22'));
     }
 
     public function testFrozenClockAdvances(): void

@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Money;
+namespace Tests\Support;
 
-/** In-memory catalog for tests and tooling that run without a database. */
+use App\Shared\Money\Currency;
+use App\Shared\Money\CurrencyCatalog;
+
+/** In-memory currency catalog for tests that run without a database. */
 final class ArrayCurrencyCatalog implements CurrencyCatalog
 {
     /** @var array<string, Currency> */

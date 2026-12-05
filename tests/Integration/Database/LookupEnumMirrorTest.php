@@ -4,38 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Database;
 
-use App\Shared\Enums\AppointmentStatus;
-use App\Shared\Enums\TenantStatus;
 use Tests\Support\DatabaseTestCase;
 
 /**
- * decisions.md D-023: where code branches on a lookup table, the PHP enum
- * must match the seeded rows exactly.
+ * Config and translations that mirror seeded lookup tables must match the
+ * rows exactly (decisions.md D-023).
  */
 final class LookupEnumMirrorTest extends DatabaseTestCase
 {
-    public function testTenantStatusEnumMatchesLookupTable(): void
-    {
-        $rows = $this->pdo->query('SELECT code, is_terminal FROM tenant_statuses ORDER BY sort_position')->fetchAll();
-
-        self::assertSame(array_map(static fn(TenantStatus $s): string => $s->value, TenantStatus::cases()), array_column($rows, 'code'));
-        foreach ($rows as $row) {
-            self::assertSame((bool) $row['is_terminal'], TenantStatus::from((string) $row['code'])->isTerminal(), (string) $row['code']);
-        }
-    }
-
-    public function testAppointmentStatusEnumMatchesLookupTableIncludingBlocksTime(): void
-    {
-        $rows = $this->pdo->query('SELECT code, blocks_time, is_terminal FROM appointment_statuses ORDER BY sort_position')->fetchAll();
-
-        self::assertSame(array_map(static fn(AppointmentStatus $s): string => $s->value, AppointmentStatus::cases()), array_column($rows, 'code'));
-        foreach ($rows as $row) {
-            $status = AppointmentStatus::from((string) $row['code']);
-            self::assertSame((bool) $row['blocks_time'], $status->blocksTime(), "{$status->value} blocks_time");
-            self::assertSame((bool) $row['is_terminal'], $status->isTerminal(), "{$status->value} is_terminal");
-        }
-    }
-
     public function testLocaleConfigMatchesLocalesTable(): void
     {
         $config = require dirname(__DIR__, 3) . '/config/i18n.php';
@@ -50,9 +26,11 @@ final class LookupEnumMirrorTest extends DatabaseTestCase
     {
         $en = require dirname(__DIR__, 3) . '/lang/en/lookup.php';
         $sw = require dirname(__DIR__, 3) . '/lang/sw/lookup.php';
-        foreach (AppointmentStatus::cases() as $status) {
-            self::assertArrayHasKey($status->value, $en['appointment_status']);
-            self::assertArrayHasKey($status->value, $sw['appointment_status']);
+        $codes = $this->pdo->query('SELECT code FROM appointment_statuses ORDER BY sort_position')->fetchAll(\PDO::FETCH_COLUMN);
+        self::assertNotEmpty($codes);
+        foreach ($codes as $code) {
+            self::assertArrayHasKey($code, $en['appointment_status']);
+            self::assertArrayHasKey($code, $sw['appointment_status']);
         }
     }
 

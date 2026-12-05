@@ -44,7 +44,7 @@ final class SlugPolicyTest extends TestCase
         self::assertTrue($policy->isReserved('admin'));
         self::assertFalse($policy->isValid('admin'));
         self::assertFalse($policy->isValid('Admin '));
-        self::assertSame(['admin', 'api', 'book'], $policy->reserved());
+        self::assertTrue($policy->isReserved('book'));
     }
 
     public function testAssertValidReturnsTheNormalisedSlug(): void

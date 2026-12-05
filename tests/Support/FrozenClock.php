@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Shared\Time;
+namespace Tests\Support;
+
+use App\Shared\Time\Clock;
 
 /** Test clock: time stands still until moved explicitly. */
 final class FrozenClock implements Clock

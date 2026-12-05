@@ -16,16 +16,6 @@
     return meta ? meta.getAttribute('content') : '';
   };
 
-  /** fetch() wrapper that sends the CSRF header and asks for JSON. */
-  AlbaBook.fetch = function (url, options = {}) {
-    const headers = new Headers(options.headers || {});
-    headers.set('Accept', 'application/json');
-    if (options.method && options.method.toUpperCase() !== 'GET') {
-      headers.set('X-CSRF-Token', AlbaBook.csrfToken());
-    }
-    return fetch(url, Object.assign({}, options, { headers, credentials: 'same-origin' }));
-  };
-
   /** Show a toast. tone: success | danger | info */
   AlbaBook.toast = function (message, tone = 'success') {
     const region = document.getElementById('toast-region');

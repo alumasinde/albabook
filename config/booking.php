@@ -25,7 +25,6 @@ return [
     'customer_match' => 'phone',
     'customer_verification' => 'none',
     'availability_max_range_days' => 62,
-    'idempotency_ttl_hours' => 24,
     'booking_tx_max_attempts' => 3,
     'booking_lock_wait_timeout_s' => 5,
     'no_show_grace_minutes' => 15,

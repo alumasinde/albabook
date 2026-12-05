@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Tenants\Controllers;
+namespace App\Modules\Onboarding\Controllers;
 
 use App\Core\Http\HostGroup;
 use App\Core\Http\Request;
@@ -11,11 +11,11 @@ use App\Modules\Auth\Context\AuthContext;
 use App\Modules\Auth\Context\MembershipContext;
 use App\Modules\Booking\Repositories\BookingEditorRepository;
 use App\Modules\Branches\Repositories\BranchRepository;
+use App\Modules\Onboarding\Services\SetupReadiness;
 use App\Modules\Services\Repositories\ServiceRepository;
 use App\Modules\Settings\Repositories\BookingPolicyRepository;
 use App\Modules\Settings\Support\BookingRules;
 use App\Modules\Staff\Repositories\StaffRepository;
-use App\Modules\Tenants\Services\SetupReadiness;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\AppUrl;
 use App\Tenancy\TenantContext;

@@ -21,9 +21,4 @@ final class CurrentTenant
     {
         return $this->context;
     }
-
-    public function require(): TenantContext
-    {
-        return $this->context ?? throw new \LogicException('No tenant in context for this request.');
-    }
 }

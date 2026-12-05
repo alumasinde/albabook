@@ -11,12 +11,12 @@ use App\Core\Database\Seeders\TenantStatusPolicySeeder;
 use App\Core\Http\Request;
 use App\Modules\Auth\Repositories\UserRepository;
 use App\Shared\Support\UuidFactory;
-use App\Shared\Time\FrozenClock;
 use App\Tenancy\RoleRepository;
 use App\Tenancy\TenantMembershipRepository;
 use App\Tenancy\TenantProvisioningService;
 use App\Tenancy\TenantRepository;
 use Tests\Support\DatabaseTestCase;
+use Tests\Support\FrozenClock;
 
 /**
  * Real database, real repositories, no HTTP stack. Subclasses run inside a

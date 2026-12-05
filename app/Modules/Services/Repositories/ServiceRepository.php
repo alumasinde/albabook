@@ -97,21 +97,6 @@ final class ServiceRepository
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
     }
 
-    /** Branch ids a membership may manage: null means all branches.
-     * @return list<int>|null
-     */
-    public function membershipBranchIds(int $tenantId, int $tenantUserId): ?array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT branch_id FROM membership_branches WHERE tenant_id = :t AND tenant_user_id = :m',
-        );
-        $stmt->execute(['t' => $tenantId, 'm' => $tenantUserId]);
-        /** @var list<int> $ids */
-        $ids = array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
-
-        return $ids === [] ? null : $ids;
-    }
-
     /** @return list<array{id: int, name: string, timezone: string}> */
     public function branches(int $tenantId): array
     {

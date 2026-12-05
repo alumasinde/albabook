@@ -7,7 +7,6 @@ namespace Tests\Support;
 use App\Core\Application;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
-use App\Shared\Money\ArrayCurrencyCatalog;
 use App\Shared\Money\Currency;
 use App\Shared\Money\CurrencyCatalog;
 use PHPUnit\Framework\TestCase;

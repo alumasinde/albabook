@@ -193,17 +193,6 @@ final class SettingsRepository
         return (int) $stmt->fetchColumn();
     }
 
-    /** Next sort position for a new category. */
-    public function nextCategoryPosition(int $tenantId): int
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT COALESCE(MAX(sort_position), 0) + 1 FROM service_categories WHERE tenant_id = :t',
-        );
-        $stmt->execute(['t' => $tenantId]);
-
-        return (int) $stmt->fetchColumn();
-    }
-
     /* ------------------------------------------------------ tenant branding */
 
     /** Booking-page branding; defaults mirror the migration so a missing row

@@ -207,7 +207,7 @@ final class BookingHoldService
                 'hold_token' => $token,
                 'expires_at' => $this->dates->toDb($expiresAt),
             ];
-        }, IsolationLevel::ReadCommitted);
+        }, IsolationLevel::ReadCommitted, $this->config->int('booking.booking_tx_max_attempts', 3), $this->config->int('booking.booking_lock_wait_timeout_s', 5));
     }
 
     /** Customers get at most this many extensions per hold. */

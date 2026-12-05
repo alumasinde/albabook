@@ -11,8 +11,6 @@ return [
     'name' => 'Name',
     'actions' => 'Actions',
     'loading' => 'Loading…',
-    'language' => 'Language',
-    'breadcrumb' => 'Breadcrumb',
     'pagination' => 'Pagination',
     'page_of' => 'Page :page of :pages',
     'previous' => 'Previous',

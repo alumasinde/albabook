@@ -116,19 +116,6 @@ final class TenantRepository
         return $stmt->fetch() ?: null;
     }
 
-    /** @return list<array<string, mixed>> */
-    public function listAll(int $limit = 100, int $offset = 0): array
-    {
-        $stmt = $this->db->pdo()->prepare(
-            'SELECT ' . self::COLUMNS . ', created_at FROM tenants ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset',
-        );
-        $stmt->bindValue('limit', max(1, $limit), \PDO::PARAM_INT);
-        $stmt->bindValue('offset', max(0, $offset), \PDO::PARAM_INT);
-        $stmt->execute();
-
-        return array_values($stmt->fetchAll());
-    }
-
     /** Admin directory with the tenant's live plan (admin host only).
      * @return list<array<string, mixed>>
      */

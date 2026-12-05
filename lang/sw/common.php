@@ -12,7 +12,6 @@ return [
     'close' => 'Funga',
     'dismiss' => 'Ondoa',
     'loading' => 'Inapakia…',
-    'language' => 'Lugha',
     'page_of' => 'Ukurasa :page kati ya :pages',
     'previous' => 'Iliyotangulia',
     'next' => 'Inayofuata',
