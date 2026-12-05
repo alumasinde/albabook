@@ -13,6 +13,7 @@ use App\Core\View\AssetVersions;
 use App\Core\View\View;
 use App\Modules\Auth\Context\AuthContext;
 use App\Modules\Auth\Context\CurrentMembership;
+use App\Modules\Imports\Services\ImportStorage;
 use App\Modules\Platform\Context\PlatformAuthContext;
 use App\Modules\Platform\Services\SupportSessionService;
 use App\Modules\Platform\Support\SupportEntryToken;
@@ -100,6 +101,8 @@ return static function (Container $c, Config $config, string $basePath): void {
         $c->get(Clock::class),
     ));
     $c->set(SupportSessionLocator::class, static fn(Container $c): SupportSessionLocator => $c->get(SupportSessionService::class));
+
+    $c->set(ImportStorage::class, static fn(): ImportStorage => new ImportStorage($basePath . '/storage/private/imports'));
 
     $c->set(PasswordPolicy::class, static fn(): PasswordPolicy => new PasswordPolicy($config, $basePath));
 

@@ -33,6 +33,8 @@ $done = $housekeeping->expireHolds()
     + $housekeeping->expireVerificationCodes()
     + $housekeeping->recoverStuckNotifications();
 $housekeeping->pruneRateLimits();
+// Spreadsheet imports: drop files of imports older than 30 days.
+$container->get(\App\Modules\Imports\Services\ImportService::class)->pruneFiles(30);
 $housekeeping->pruneStaleDomainClaims($container->get(\App\Core\Config\Config::class)->int('tenancy.domain_claim_ttl_hours', 72));
 
 // Unapproved booking requests (manual confirmation) release their slot once
@@ -50,6 +52,8 @@ $done += $container->get(ReminderService::class)->dispatchBatch(50)
     + $container->get(WebhookSender::class)->dispatchBatch(20)
     // M-Pesa prompts whose callback never arrived: settle via STK Query.
     + $container->get(\App\Modules\Payments\Mpesa\MpesaStkService::class)->sweepStale()
+    // Imports whose browser tab was closed carry on in the background.
+    + $container->get(\App\Modules\Imports\Services\ImportService::class)->sweep(3, 20)
     // eTIMS: submit pending tax invoices to KRA.
     + $container->get(\App\Modules\Tax\Etims\EtimsService::class)->submitPending(20);
 

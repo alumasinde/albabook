@@ -97,6 +97,19 @@ final class ServiceRepository
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
     }
 
+    /**
+     * Every service row (active or not) for the import's match-by-name.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function importIndex(int $tenantId): array
+    {
+        $stmt = $this->db->pdo()->prepare('SELECT * FROM services WHERE tenant_id = :t ORDER BY id');
+        $stmt->execute(['t' => $tenantId]);
+
+        return array_values($stmt->fetchAll());
+    }
+
     /** @return list<array{id: int, name: string, timezone: string}> */
     public function branches(int $tenantId): array
     {

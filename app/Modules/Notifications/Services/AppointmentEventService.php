@@ -62,7 +62,12 @@ final class AppointmentEventService
             return;
         }
         $event = (string) $appointment['status'] === 'confirmed' ? 'booking_confirmed' : 'booking_received';
-        $this->notify($appointment, $event);
+        // Imported bookings were already confirmed by the business's old
+        // system: no second "booking confirmed" message, but reminders and
+        // webhooks still run.
+        if ((string) ($appointment['booking_source'] ?? '') !== 'import') {
+            $this->notify($appointment, $event);
+        }
         $this->emit($appointment, 'appointment.created', $event);
         $this->scheduleReminders($appointment);
         // Online bookings tell the business (staff-made ones need no alert).

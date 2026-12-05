@@ -266,6 +266,61 @@ final class StaffRepository
         }
     }
 
+    /**
+     * Every staff row for the import's duplicate check and merge-on-update.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function importIndex(int $tenantId): array
+    {
+        $stmt = $this->db->pdo()->prepare('SELECT * FROM staff WHERE tenant_id = :t ORDER BY id');
+        $stmt->execute(['t' => $tenantId]);
+
+        return array_values($stmt->fetchAll());
+    }
+
+    /**
+     * Active staff who offer $serviceId at $branchId, in booking priority
+     * order — online-bookable or not (the business is booking for them).
+     *
+     * @return list<int>
+     */
+    public function performers(int $tenantId, int $serviceId, int $branchId): array
+    {
+        $stmt = $this->db->pdo()->prepare(
+            "SELECT s.id FROM staff s
+               JOIN staff_services ss ON ss.tenant_id = s.tenant_id AND ss.staff_id = s.id AND ss.service_id = :svc
+               JOIN staff_branches sb ON sb.tenant_id = s.tenant_id AND sb.staff_id = s.id AND sb.branch_id = :b
+              WHERE s.tenant_id = :t AND s.status = 'active'
+              ORDER BY s.booking_priority, s.display_name",
+        );
+        $stmt->execute(['svc' => $serviceId, 'b' => $branchId, 't' => $tenantId]);
+
+        return array_values(array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN)));
+    }
+
+    /**
+     * Working hours = each assigned branch's business hours, so an imported
+     * staff member is bookable straight away (owners refine it later).
+     *
+     * @param list<int> $branchIds
+     */
+    public function copyBusinessHours(int $tenantId, int $staffId, array $branchIds): void
+    {
+        $pdo = $this->db->pdo();
+        $pdo->prepare('DELETE FROM staff_schedules WHERE tenant_id = :t AND staff_id = :s')
+            ->execute(['t' => $tenantId, 's' => $staffId]);
+        $copy = $pdo->prepare(
+            'INSERT INTO staff_schedules (tenant_id, staff_id, branch_id, weekday, starts_at, ends_at, created_at, updated_at)
+             SELECT bh.tenant_id, :s, bh.branch_id, bh.weekday, bh.opens_at, bh.closes_at, NOW(), NOW()
+               FROM business_hours bh
+              WHERE bh.tenant_id = :t AND bh.branch_id = :b AND bh.effective_to IS NULL',
+        );
+        foreach ($branchIds as $branchId) {
+            $copy->execute(['s' => $staffId, 't' => $tenantId, 'b' => $branchId]);
+        }
+    }
+
     /** References that block deletion (RESTRICT FKs). */
     public function referenceCount(int $tenantId, int $staffId): int
     {

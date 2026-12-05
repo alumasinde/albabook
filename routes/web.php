@@ -32,6 +32,8 @@ use App\Modules\Customers\Controllers\CustomersApiController;
 use App\Modules\Customers\Controllers\CustomersPageController;
 use App\Modules\Dashboard\Controllers\DashboardApiController;
 use App\Modules\Dashboard\Controllers\DashboardController;
+use App\Modules\Imports\Controllers\ImportsApiController;
+use App\Modules\Imports\Controllers\ImportsPageController;
 use App\Modules\Integrations\Controllers\IntegrationsApiController;
 use App\Modules\Integrations\Controllers\IntegrationsPageController;
 use App\Modules\Notifications\Controllers\NotificationsApiController;
@@ -121,6 +123,9 @@ return static function (RouteRegistrar $r): void {
     $r->get('/booking-page', [BookingEditorPageController::class, 'index'], [...$workspace, PermissionMiddleware::class], name: 'booking-page', options: ['permission' => 'booking_page.view']);
     $r->get('/notifications', [NotificationsPageController::class, 'index'], [...$workspace, PermissionMiddleware::class], name: 'notifications', options: ['permission' => 'notifications.view']);
     $r->get('/reports', [ReportsPageController::class, 'index'], [...$workspace, PermissionMiddleware::class], name: 'reports', options: ['permission' => 'reports.view']);
+    // Permission is per import type (customers.create, services.manage, …);
+    // the controller lists only the types this member may import.
+    $r->get('/import', [ImportsPageController::class, 'index'], $workspace, name: 'imports');
     $r->get('/integrations', [IntegrationsPageController::class, 'index'], [...$workspace, PermissionMiddleware::class], name: 'integrations', options: ['permission' => 'integrations.view']);
     $r->get('/billing', [BillingPageController::class, 'index'], [...$workspace, PermissionMiddleware::class], name: 'billing', options: ['permission' => 'billing.view']);
 
@@ -224,6 +229,15 @@ return static function (RouteRegistrar $r): void {
     $r->post('/api/notifications/{uuid}/cancel', [NotificationsApiController::class, 'cancel'], $workspace, name: 'api.notifications.cancel');
     $r->get('/api/reports', [ReportsApiController::class, 'summary'], $workspace, name: 'api.reports.summary');
     $r->get('/api/reports/export', [ReportsApiController::class, 'export'], $workspace, name: 'api.reports.export');
+    $r->get('/api/imports', [ImportsApiController::class, 'list'], $workspace, name: 'api.imports.list');
+    $r->post('/api/imports', [ImportsApiController::class, 'upload'], $workspace, name: 'api.imports.upload');
+    $r->get('/api/imports/templates/{type}/{format}', [ImportsApiController::class, 'template'], $workspace, name: 'api.imports.template');
+    $r->get('/api/imports/{uuid}', [ImportsApiController::class, 'show'], $workspace, name: 'api.imports.show');
+    $r->post('/api/imports/{uuid}/preview', [ImportsApiController::class, 'preview'], $workspace, name: 'api.imports.preview');
+    $r->post('/api/imports/{uuid}/start', [ImportsApiController::class, 'start'], $workspace, name: 'api.imports.start');
+    $r->post('/api/imports/{uuid}/continue', [ImportsApiController::class, 'continue'], $workspace, name: 'api.imports.continue');
+    $r->post('/api/imports/{uuid}/cancel', [ImportsApiController::class, 'cancel'], $workspace, name: 'api.imports.cancel');
+    $r->get('/api/imports/{uuid}/skipped/{format}', [ImportsApiController::class, 'skipped'], $workspace, name: 'api.imports.skipped');
     $r->get('/api/integrations', [IntegrationsApiController::class, 'list'], $workspace, name: 'api.integrations.list');
     $r->post('/api/integrations', [IntegrationsApiController::class, 'create'], $workspace, name: 'api.integrations.create');
     $r->patch('/api/integrations/{uuid}', [IntegrationsApiController::class, 'update'], $workspace, name: 'api.integrations.update');

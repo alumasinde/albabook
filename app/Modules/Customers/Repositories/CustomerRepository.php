@@ -192,6 +192,44 @@ final class CustomerRepository
     }
 
     /**
+     * Every active customer's phone and lowercased e-mail => id, oldest first
+     * wins — the import's duplicate check without one query per row.
+     *
+     * @return array<string, int>
+     */
+    public function matchIndex(int $tenantId): array
+    {
+        $stmt = $this->db->pdo()->prepare(
+            "SELECT id, phone_e164, LOWER(email) AS email FROM customers
+              WHERE tenant_id = :t AND status = 'active' ORDER BY id",
+        );
+        $stmt->execute(['t' => $tenantId]);
+        $index = [];
+        foreach ($stmt->fetchAll() as $row) {
+            foreach ([$row['phone_e164'], $row['email']] as $key) {
+                if (is_string($key) && $key !== '') {
+                    $index[$key] ??= (int) $row['id'];
+                }
+            }
+        }
+
+        return $index;
+    }
+
+    /** @return array{phone: ?string, email: ?string} */
+    public function contactKeys(int $tenantId, int $customerId): array
+    {
+        $stmt = $this->db->pdo()->prepare('SELECT phone_e164, email FROM customers WHERE tenant_id = :t AND id = :id');
+        $stmt->execute(['t' => $tenantId, 'id' => $customerId]);
+        $row = $stmt->fetch();
+
+        return [
+            'phone' => is_array($row) && $row['phone_e164'] !== null ? (string) $row['phone_e164'] : null,
+            'email' => is_array($row) && $row['email'] !== null ? strtolower((string) $row['email']) : null,
+        ];
+    }
+
+    /**
      * Rebuild this customer's match keys from its current contact fields.
      * Without this, customers created/edited via the directory stay invisible
      * to the booking flow's phone dedup and silently duplicate. A 1062 means

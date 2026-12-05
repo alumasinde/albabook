@@ -421,6 +421,23 @@
   .slot-hint {
     @apply mb-2 text-sm text-muted;
   }
+  /* Import wizard drop zone. */
+  .import-drop {
+    @apply flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-surface px-6 py-10 text-center transition-colors hover:border-primary hover:bg-primary-soft/40;
+  }
+  .import-drop.is-dragover {
+    @apply border-primary bg-primary-soft/60;
+  }
+  .import-count {
+    @apply rounded-xl border border-line p-4;
+  }
+  .import-progress {
+    @apply h-2 w-full overflow-hidden rounded-full bg-surface;
+  }
+  .import-progress > span {
+    @apply block h-full rounded-full bg-primary transition-all duration-500;
+  }
+
   /* "We're holding 10:30 for you" — booking page, time and details steps. */
   .hold-banner {
     @apply mt-4 flex items-center gap-2 rounded-lg border border-primary/20 bg-primary-soft/60 px-3 py-2 text-sm text-ink;

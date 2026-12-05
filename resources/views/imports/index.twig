@@ -1,0 +1,127 @@
+{#
+  Spreadsheet import wizard: choose type + file → match columns → preview →
+  progress → result, plus recent imports. Hydrated by pages/imports.js via
+  /api/imports; nothing is saved before the owner presses "Start import".
+#}
+{% extends 'layouts/dashboard.twig' %}
+
+{% set page_title = t('nav.imports') %}
+{% set active_nav = 'imports' %}
+{% set workspace = tenant.name %}
+
+{% block title %}{{ t('nav.imports') }} · {{ app_name }}{% endblock %}
+
+{% set type_info = {
+  customers: { icon: 'fa-address-book', label: t('imports.type_customers'), body: t('imports.type_customers_body'), href: '/customers' },
+  services: { icon: 'fa-scissors', label: t('imports.type_services'), body: t('imports.type_services_body'), href: '/services' },
+  staff: { icon: 'fa-user-group', label: t('imports.type_staff'), body: t('imports.type_staff_body'), href: '/staff' },
+  appointments: { icon: 'fa-calendar-check', label: t('imports.type_appointments'), body: t('imports.type_appointments_body'), href: '/appointments' },
+} %}
+
+{% block content %}
+<div data-page="imports" data-selected="{{ selected }}"{% if can_override %} data-can-override="1"{% endif %}>
+  <div class="mb-6">
+    <h2 class="text-2xl font-semibold text-ink">{{ t('imports.title') }}</h2>
+    <p class="mt-1 text-sm text-muted">{{ t('imports.subtitle') }}</p>
+  </div>
+
+  {# Step 1 — what and which file #}
+  <section class="card p-6" data-import-step="choose">
+    <h3 class="text-lg font-semibold text-ink"><span class="step-number mr-2">1</span>{{ t('imports.step_choose') }}</h3>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="{{ t('imports.step_choose') }}">
+      {% for type in types %}
+        {% set info = type_info[type] %}
+        <label class="rule-option">
+          <input type="radio" name="import_type" value="{{ type }}" class="mt-1" data-import-type data-href="{{ info.href }}"{% if type == selected %} checked{% endif %}>
+          <span>
+            <span class="flex items-center gap-2 font-semibold text-ink"><i class="fa-solid {{ info.icon }} text-primary-strong" aria-hidden="true"></i>{{ info.label }}</span>
+            <span class="mt-1 block text-sm text-muted">{{ info.body }}</span>
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+    {% if types|length > 1 %}
+      <p class="mt-3 text-xs text-muted"><i class="fa-solid fa-lightbulb mr-1" aria-hidden="true"></i>{{ t('imports.order_tip') }}</p>
+    {% endif %}
+
+    <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <span class="text-muted">{{ t('imports.template_label') }}</span>
+      <a class="font-medium text-primary-strong hover:underline" data-import-template="xlsx" href="#" download><i class="fa-solid fa-file-excel mr-1" aria-hidden="true"></i>Excel (.xlsx)</a>
+      <a class="font-medium text-primary-strong hover:underline" data-import-template="csv" href="#" download><i class="fa-solid fa-file-csv mr-1" aria-hidden="true"></i>CSV</a>
+    </div>
+
+    <label class="import-drop mt-4" data-import-drop>
+      <input type="file" class="sr-only" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import-file>
+      <i class="fa-solid fa-cloud-arrow-up text-3xl text-primary" aria-hidden="true"></i>
+      <span class="mt-2 font-semibold text-ink">{{ t('imports.drop_title') }}</span>
+      <span class="mt-1 text-sm text-muted">{{ t('imports.drop_hint') }}</span>
+    </label>
+    <p class="field-error mt-2" data-import-upload-error role="alert"></p>
+  </section>
+
+  {# Step 2 — match columns #}
+  <section class="card mt-6 p-6" data-import-step="map" hidden>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 class="text-lg font-semibold text-ink"><span class="step-number mr-2">2</span>{{ t('imports.step_map') }}</h3>
+        <p class="mt-1 text-sm text-muted" data-import-file-summary></p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" data-import-restart><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{ t('imports.choose_other') }}</button>
+    </div>
+    <div class="mt-4 overflow-x-auto">
+      <table class="data-table">
+        <caption class="sr-only">{{ t('imports.step_map') }}</caption>
+        <thead><tr>
+          <th scope="col">{{ t('imports.col_column') }}</th>
+          <th scope="col">{{ t('imports.col_sample') }}</th>
+          <th scope="col" class="w-72">{{ t('imports.col_field') }}</th>
+        </tr></thead>
+        <tbody data-import-mapping></tbody>
+      </table>
+    </div>
+    <div class="mt-5 grid gap-3 md:grid-cols-2" data-import-options></div>
+    <p class="field-error mt-3" data-import-map-error role="alert"></p>
+    <div class="mt-5 flex justify-end">
+      <button type="button" class="btn btn-primary btn-md" data-import-check><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> {{ t('imports.check') }}</button>
+    </div>
+  </section>
+
+  {# Step 3 — preview #}
+  <section class="card mt-6 p-6" data-import-step="preview" hidden>
+    <h3 class="text-lg font-semibold text-ink"><span class="step-number mr-2">3</span>{{ t('imports.step_preview') }}</h3>
+    <p class="mt-1 text-sm text-muted">{{ t('imports.preview_body') }}</p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-3" data-import-counts></div>
+    <div class="mt-5" data-import-problems></div>
+    <div class="mt-5" data-import-examples></div>
+    <div class="mt-6 flex flex-wrap justify-end gap-2">
+      <button type="button" class="btn btn-secondary btn-md" data-import-back><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{ t('imports.back_to_map') }}</button>
+      <button type="button" class="btn btn-primary btn-md" data-import-start><i class="fa-solid fa-play" aria-hidden="true"></i> <span>{{ t('imports.start') }}</span></button>
+    </div>
+  </section>
+
+  {# Step 4 — progress / result #}
+  <section class="card mt-6 p-6" data-import-step="run" hidden aria-live="polite">
+    <div data-import-run></div>
+  </section>
+
+  {# History #}
+  <section class="card mt-6 overflow-hidden">
+    <div class="px-6 pt-5">
+      <h3 class="text-lg font-semibold text-ink">{{ t('imports.history') }}</h3>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+      <table class="data-table">
+        <caption class="sr-only">{{ t('imports.history') }}</caption>
+        <thead><tr>
+          <th scope="col">{{ t('imports.col_when') }}</th>
+          <th scope="col">{{ t('imports.col_what') }}</th>
+          <th scope="col">{{ t('imports.col_file') }}</th>
+          <th scope="col">{{ t('imports.col_result') }}</th>
+          <th scope="col"><span class="sr-only">{{ t('imports.col_actions') }}</span></th>
+        </tr></thead>
+        <tbody data-import-history></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

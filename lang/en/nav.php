@@ -19,6 +19,7 @@ return [
     'reports' => 'Reports',
     'notifications' => 'Notifications',
     'booking_page' => 'Booking page',
+    'imports' => 'Import data',
     'integrations' => 'Integrations',
     'billing' => 'Billing',
     'team' => 'Team',

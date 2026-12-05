@@ -73,11 +73,48 @@
     return payload && typeof payload === 'object' && 'data' in payload ? payload.data : payload;
   }
 
+  /**
+   * Upload a file as the raw request body (no multipart): the server reads
+   * php://input. Same envelope and errors as the JSON calls.
+   */
+  async function upload(url, file, { query, signal } = {}) {
+    let response;
+    try {
+      response = await fetch(url + buildQuery(query), {
+        method: 'POST',
+        credentials: 'same-origin',
+        signal,
+        headers: {
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': AlbaBook.csrfToken(),
+          'Content-Type': 'application/octet-stream',
+        },
+        body: file,
+      });
+    } catch (error) {
+      if (error && error.name === 'AbortError') throw error;
+      throw new ApiError('NETWORK', 'Network error. Check your connection and retry.', 0);
+    }
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      payload = null;
+    }
+    if (!response.ok || (payload && payload.ok === false)) {
+      const error = (payload && payload.error) || {};
+      throw new ApiError(error.code || 'HTTP_' + response.status, error.message || response.statusText || 'Upload failed', response.status, error.fields || {});
+    }
+    return payload && typeof payload === 'object' && 'data' in payload ? payload.data : payload;
+  }
+
   AlbaBook.ApiError = ApiError;
   AlbaBook.api = {
     get: (url, options) => request('GET', url, options),
     post: (url, body, options) => request('POST', url, Object.assign({}, options, { body: body || {} })),
     patch: (url, body, options) => request('PATCH', url, Object.assign({}, options, { body: body || {} })),
     del: (url, options) => request('DELETE', url, options),
+    upload,
   };
 })();

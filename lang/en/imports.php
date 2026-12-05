@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Import data',
+    'subtitle' => 'Bring your customers, services, staff and upcoming bookings from Excel or CSV. Nothing is saved until you check the file and press Start.',
+    'step_choose' => 'What are you importing?',
+    'type_customers' => 'Customers',
+    'type_customers_body' => 'Names, phones and emails. Duplicates are found by phone or email.',
+    'type_services' => 'Services & prices',
+    'type_services_body' => 'Names, prices, durations and categories.',
+    'type_staff' => 'Staff',
+    'type_staff_body' => 'Team members and the services they do.',
+    'type_appointments' => 'Future appointments',
+    'type_appointments_body' => 'Upcoming bookings from another system. Checked for clashes like any booking.',
+    'order_tip' => 'Moving from another system? Import services first, then staff, then customers and appointments.',
+    'template_label' => 'Start from a template:',
+    'drop_title' => 'Drop your Excel or CSV file here, or click to choose',
+    'drop_hint' => '.xlsx or .csv, up to 5 MB and 10,000 rows. The first row must be the column names.',
+    'step_map' => 'Match your columns',
+    'choose_other' => 'Choose another file',
+    'col_column' => 'Your column',
+    'col_sample' => 'Example values',
+    'col_field' => 'Import into',
+    'check' => 'Check my file',
+    'step_preview' => 'Check before importing',
+    'preview_body' => 'This is what will happen. Nothing has been saved yet.',
+    'back_to_map' => 'Change matching',
+    'start' => 'Start import',
+    'history' => 'Recent imports',
+    'col_when' => 'When',
+    'col_what' => 'What',
+    'col_file' => 'File',
+    'col_result' => 'Result',
+    'col_actions' => 'Actions',
+];
