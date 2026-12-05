@@ -11,10 +11,10 @@ use App\Core\Http\Response;
 use App\Core\View\View;
 use App\Modules\Auth\Context\MembershipContext;
 use App\Modules\Billing\Services\FeatureGate;
+use App\Modules\Tax\Etims\EtimsService;
 use App\Modules\Till\Repositories\TillRepository;
 use App\Modules\Till\Support\ReceiptSettings;
 use App\Modules\Till\Support\ReceiptVerifier;
-use App\Modules\Tax\Etims\EtimsService;
 use App\Shared\Http\AppUrl;
 use App\Shared\Money\CurrencyFormatter;
 use App\Shared\Money\Money;
@@ -79,7 +79,9 @@ final class ReceiptPageController
         }
         foreach ($this->till->saleItems($tenant->tenantId, $appointmentId) as $item) {
             $total = (int) $item['total_minor'];
-            $suffix = match ($item['kind']) { 'discount' => ' (discount)', 'tip' => ' (tip)', default => '' };
+            $suffix = match ($item['kind']) {
+                'discount' => ' (discount)', 'tip' => ' (tip)', default => ''
+            };
             $items[] = [
                 'label' => (string) $item['label'] . $suffix,
                 'qty' => (int) $item['quantity'],

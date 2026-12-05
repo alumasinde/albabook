@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Platform;
 
-use App\Modules\Auth\PlatformPermission;
 use App\Core\Config\ConfigValidator;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Http\RequestContext;
+use App\Modules\Auth\PlatformPermission;
 use App\Modules\Platform\Context\PlatformAuthContext;
 use App\Modules\Platform\Context\PlatformUser;
 use App\Modules\Platform\Repositories\SupportSessionRepository;

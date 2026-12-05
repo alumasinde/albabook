@@ -412,8 +412,8 @@ final class EtimsService
             ];
         }
         $sale = $pdo->prepare(
-            "SELECT kind, service_id, product_id, label, quantity, unit_amount_minor, total_minor, tax_rate_bp
-               FROM appointment_sale_items WHERE tenant_id = ? AND appointment_id = ? ORDER BY line_no",
+            'SELECT kind, service_id, product_id, label, quantity, unit_amount_minor, total_minor, tax_rate_bp
+               FROM appointment_sale_items WHERE tenant_id = ? AND appointment_id = ? ORDER BY line_no',
         );
         $sale->execute([$tenantId, $appointmentId]);
         $discount = 0;
@@ -516,8 +516,15 @@ final class EtimsService
             $byType[$t] = ['taxable' => 0.0, 'tax' => 0.0];
         }
         foreach ($items as $item) {
-            $byType[$item['taxTyCd']]['taxable'] += $item['taxblAmt'];
-            $byType[$item['taxTyCd']]['tax'] += $item['taxAmt'];
+            $type = (string) $item['taxTyCd'];
+            if (!isset($byType[$type])) {
+                // Never silently drop an amount from the KRA totals.
+                throw new \RuntimeException("Unknown eTIMS tax type '{$type}' on a sale item.");
+            }
+            $byType[$type] = [
+                'taxable' => $byType[$type]['taxable'] + (float) $item['taxblAmt'],
+                'tax' => $byType[$type]['tax'] + (float) $item['taxAmt'],
+            ];
         }
         $sale = [
             'tin' => $c->tin, 'bhfId' => $c->bhfId,

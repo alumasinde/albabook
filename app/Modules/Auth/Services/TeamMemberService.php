@@ -74,7 +74,7 @@ final class TeamMemberService
         );
         $stmt->execute(['t' => $tenantId]);
 
-        return array_map(static fn(array $r): array => ['id' => (int) $r['id'], 'name' => (string) $r['name']], $stmt->fetchAll());
+        return array_values(array_map(static fn(array $r): array => ['id' => (int) $r['id'], 'name' => (string) $r['name']], $stmt->fetchAll()));
     }
 
     /**

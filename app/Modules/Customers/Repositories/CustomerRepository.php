@@ -35,7 +35,7 @@ final class CustomerRepository
 
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
-            $where[] = "(c.first_name LIKE :q OR c.last_name LIKE :q2 OR c.email LIKE :q3 OR c.phone_e164 LIKE :q4)";
+            $where[] = '(c.first_name LIKE :q OR c.last_name LIKE :q2 OR c.email LIKE :q3 OR c.phone_e164 LIKE :q4)';
             $like = '%' . $q . '%';
             $params['q'] = $like;
             $params['q2'] = $like;
@@ -289,11 +289,11 @@ final class CustomerRepository
             // Match keys the winner already owns would collide on the PK —
             // drop those losers' copies, move the rest over.
             $pdo->prepare(
-                "DELETE mk FROM customer_match_keys mk
+                'DELETE mk FROM customer_match_keys mk
                   JOIN customer_match_keys wk
                     ON wk.tenant_id = mk.tenant_id AND wk.match_type = mk.match_type
                        AND wk.match_value = mk.match_value AND wk.customer_id = :w
-                 WHERE mk.tenant_id = :t AND mk.customer_id = :l",
+                 WHERE mk.tenant_id = :t AND mk.customer_id = :l',
             )->execute(['w' => $winnerId, 't' => $tenantId, 'l' => $loserId]);
             $pdo->prepare('UPDATE customer_match_keys SET customer_id = :w WHERE tenant_id = :t AND customer_id = :l')
                 ->execute(['w' => $winnerId, 't' => $tenantId, 'l' => $loserId]);

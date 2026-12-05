@@ -60,7 +60,7 @@ final class DashboardMetricsService
 
         $cards = [
             ['key' => 'appointments_today', 'label' => "Today's Appointments", 'value' => (string) $todayCount, 'icon' => 'fa-calendar-day',
-             'trend' => $this->trend($todayCount, $prevToday), 'direction' => $this->direction($todayCount, $prevToday)],
+                'trend' => $this->trend($todayCount, $prevToday), 'direction' => $this->direction($todayCount, $prevToday)],
             ['key' => 'customers_total', 'label' => 'Total Customers', 'value' => number_format($this->dashboard->activeCustomers($tenantId)), 'icon' => 'fa-user-group', 'hint' => 'Active records'],
         ];
         if ($financial) {
@@ -95,7 +95,10 @@ final class DashboardMetricsService
         ];
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @param array<int>|null $branchIds
+     * @return list<array<string, mixed>>
+     */
     private function approvals(int $tenantId, ?array $branchIds, string $timezone): array
     {
         $tz = new \DateTimeZone($timezone);

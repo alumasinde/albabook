@@ -108,7 +108,7 @@ final class PlanRepository
         return (int) $this->db->pdo()->lastInsertId();
     }
 
-    /** @param array<string, mixed> $data */
+    /**  */
     /** Delete a plan — refused once it has any subscription history (audit trail). */
     public function delete(int $planId): bool
     {

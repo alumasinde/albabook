@@ -195,17 +195,41 @@ final class ParallelBookingTest extends Phase2TestCase
         );
 
         $first = $service->create(
-            $this->tenantId, $this->branchId, 'Africa/Nairobi', $this->staffIds[0], $this->serviceId,
-            $date, '10:00',
+            $this->tenantId,
+            $this->branchId,
+            'Africa/Nairobi',
+            $this->staffIds[0],
+            $this->serviceId,
+            $date,
+            '10:00',
             ['name' => 'Retry Client', 'phone' => null, 'email' => 'retry@example.com', 'notes' => null],
-            'api', 'en', 'KES', null, 'api_credential', true, null, $key,
+            'api',
+            'en',
+            'KES',
+            null,
+            'api_credential',
+            true,
+            null,
+            $key,
         );
         // A retried submission returns the same appointment, not a second one.
         $second = $service->create(
-            $this->tenantId, $this->branchId, 'Africa/Nairobi', $this->staffIds[0], $this->serviceId,
-            $date, '11:30', // different time — still returns the original
+            $this->tenantId,
+            $this->branchId,
+            'Africa/Nairobi',
+            $this->staffIds[0],
+            $this->serviceId,
+            $date,
+            '11:30', // different time — still returns the original
             ['name' => 'Retry Client', 'phone' => null, 'email' => 'retry@example.com', 'notes' => null],
-            'api', 'en', 'KES', null, 'api_credential', true, null, $key,
+            'api',
+            'en',
+            'KES',
+            null,
+            'api_credential',
+            true,
+            null,
+            $key,
         );
 
         self::assertSame($first['uuid'], $second['uuid']);

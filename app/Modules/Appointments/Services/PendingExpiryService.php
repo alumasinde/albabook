@@ -58,7 +58,14 @@ final class PendingExpiryService
                     return false; // confirmed/declined meanwhile
                 }
                 $this->appointments->insertEvent(
-                    $tenantId, $id, 'status.expired', 'system', null, 'pending', 'expired', 'not approved in time',
+                    $tenantId,
+                    $id,
+                    'status.expired',
+                    'system',
+                    null,
+                    'pending',
+                    'expired',
+                    'not approved in time',
                 );
                 $this->events->onTransitioned($tenantId, $id, 'expired');
 

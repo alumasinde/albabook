@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Controllers;
 
-use App\Modules\Auth\PlatformPermission;
-use App\Modules\Billing\Services\FeatureGate;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\View\View;
+use App\Modules\Auth\PlatformPermission;
+use App\Modules\Billing\Services\FeatureGate;
 use App\Modules\Platform\Context\PlatformAuthContext;
 use App\Modules\Platform\Services\SupportSessionService;
 use App\Tenancy\TenantRepository;

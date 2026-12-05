@@ -276,7 +276,10 @@ final class SubscriptionBillingTest extends Phase2TestCase
         )->fetchColumn();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array<int|string, mixed> $params
+     * @return array<string, mixed>
+     */
     private function row(string $sql, array $params): array
     {
         $stmt = $this->pdo->prepare($sql);

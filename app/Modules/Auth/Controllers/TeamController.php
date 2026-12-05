@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Controllers;
 
-use App\Modules\Auth\Context\MembershipContext;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Validation\ValidationException;
 use App\Core\View\View;
+use App\Modules\Auth\Context\MembershipContext;
 use App\Modules\Auth\Repositories\InvitationRepository;
 use App\Modules\Auth\Services\InvitationService;
 use App\Modules\Auth\Services\TeamMemberService;

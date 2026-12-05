@@ -65,7 +65,7 @@ final class BranchRepository
         return $row === false ? null : $row;
     }
 
-    /** @param array<string, mixed> $data */
+    /**  */
     /** Live branch count for the max_branches plan gate. */
     public function countActive(int $tenantId): int
     {

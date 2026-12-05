@@ -14,6 +14,7 @@ use App\Modules\Billing\Services\FeatureGate;
 use App\Modules\Booking\Repositories\BookingHoldRepository;
 use App\Modules\Booking\Repositories\BookingPageRepository;
 use App\Modules\Booking\Services\AvailabilityService;
+use App\Modules\Booking\Services\BookingHoldService;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Money\CurrencyFormatter;
 use App\Shared\Money\Money;
@@ -32,6 +33,15 @@ final class BookingPageController
 {
     private const BOOK_RATE_LIMIT = 12;
     private const BOOK_RATE_WINDOW = 600;
+    /** Slot lookups: generous for real customers, a ceiling for scripts. */
+    private const READ_RATE_LIMIT = 120;
+    private const READ_RATE_WINDOW = 60;
+    /** Holds (create/extend/release) per IP per business. */
+    private const HOLD_RATE_LIMIT = 40;
+    private const HOLD_RATE_WINDOW = 600;
+    /** How far ahead "next available" looks when a day is full. */
+    private const NEXT_AVAILABLE_SCAN_DAYS = 14;
+    private const ALTERNATIVES = 6;
 
     public function __construct(
         private readonly View $view,
@@ -45,6 +55,7 @@ final class BookingPageController
         private readonly FeatureGate $features,
         private readonly \App\Core\Http\RequestContext $context,
         private readonly \App\Modules\Booking\Services\BookingVerificationService $verification,
+        private readonly BookingHoldService $holdService,
     ) {}
 
     /** Text a 6-digit booking code to the customer's phone (update.md 1.7).
@@ -370,6 +381,9 @@ final class BookingPageController
         if ($tenant === null) {
             return ApiResponse::error('NOT_FOUND', 'Booking page not found.', 404);
         }
+        if (!$this->limiter->hit('public-read:' . $tenant['id'] . ':' . $request->clientIp(), self::READ_RATE_LIMIT, self::READ_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many requests. Wait a moment and try again.', 429);
+        }
 
         $serviceId = (int) $request->query('service', 0);
         $branchId = (int) $request->query('branch', 0);
@@ -402,7 +416,137 @@ final class BookingPageController
             (string) $tenant['timezone'],
         );
 
-        return ApiResponse::ok(['slots' => $slots]);
+        return ApiResponse::ok([
+            'slots' => $slots,
+            // A full day points the customer straight at the next open one
+            // instead of making them guess dates.
+            'next_available' => $slots === []
+                ? $this->nextAvailableDate((int) $tenant['id'], $branch, $service, $staffId, $date, (string) $tenant['timezone'])
+                : null,
+        ]);
+    }
+
+    /**
+     * Reserve the picked time while the customer types their details, so
+     * the slot cannot be taken from under them (booking-engine.md §17).
+     * The optional `replace` token releases the customer's previous hold
+     * first, so changing the time never counts against the hold limit.
+     *
+     * @param array<string, string> $params
+     */
+    public function createHold(Request $request, array $params): Response
+    {
+        $tenant = $this->tenant($params);
+        if ($tenant === null) {
+            return ApiResponse::error('NOT_FOUND', 'Booking page not found.', 404);
+        }
+        if (!$this->limiter->hit('public-hold:' . $tenant['id'] . ':' . $request->clientIp(), self::HOLD_RATE_LIMIT, self::HOLD_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many attempts. Try again shortly.', 429);
+        }
+
+        $body = $request->body();
+        $serviceId = (int) ($body['service'] ?? 0);
+        $staffId = (int) ($body['staff'] ?? 0);
+        $date = is_scalar($body['date'] ?? null) ? (string) $body['date'] : '';
+        $time = is_scalar($body['time'] ?? null) ? (string) $body['time'] : '';
+        $clientId = is_scalar($body['client_id'] ?? null) ? (string) $body['client_id'] : '';
+
+        $fields = [];
+        if ($serviceId <= 0) {
+            $fields['service'] = 'Choose a service.';
+        }
+        if ($staffId <= 0) {
+            $fields['staff'] = 'Choose a time again.';
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            $fields['date'] = 'Pick a valid date.';
+        }
+        if (preg_match('/^\d{2}:\d{2}$/', $time) !== 1) {
+            $fields['time'] = 'Pick a time.';
+        }
+        if ($clientId !== '' && preg_match('/^[A-Za-z0-9_-]{8,64}$/', $clientId) !== 1) {
+            $fields['client_id'] = 'Invalid client id.';
+        }
+        if ($fields !== []) {
+            return ApiResponse::error('VALIDATION', 'Pick a time again.', 422, $fields);
+        }
+
+        $branch = $this->resolveBranch((int) $tenant['id'], (int) ($body['branch'] ?? 0));
+        $service = $this->resolveService((int) $tenant['id'], $serviceId);
+        if ($branch === null || $service === null) {
+            return ApiResponse::error('NOT_FOUND', 'That service or location is not available.', 404);
+        }
+
+        $replace = $this->holdToken($body['replace'] ?? null);
+        if ($replace !== null) {
+            $this->holdService->release((int) $tenant['id'], $replace);
+        }
+
+        try {
+            $hold = $this->holdService->create(
+                (int) $tenant['id'],
+                $branch,
+                $service,
+                $staffId,
+                $date,
+                $time,
+                // IP alone would make every customer behind one mobile
+                // carrier NAT share two holds; the per-tab id separates them,
+                // and the IP rate limit above still caps a script.
+                hash('sha256', 'hold:' . $request->clientIp() . '|' . $clientId),
+            );
+        } catch (TransitionException $e) {
+            return $this->conflict($e->apiCode, $e->getMessage(), $e->status, (int) $tenant['id'], $branch, $service, null, $date, $time, (string) $tenant['timezone']);
+        }
+
+        return ApiResponse::ok([
+            'hold_token' => $hold['hold_token'],
+            'expires_in' => $this->holdService->secondsLeft((int) $tenant['id'], $hold['hold_token']) ?? 0,
+        ], 201);
+    }
+
+    /** @param array<string, string> $params */
+    public function extendHold(Request $request, array $params): Response
+    {
+        $tenant = $this->tenant($params);
+        if ($tenant === null) {
+            return ApiResponse::error('NOT_FOUND', 'Booking page not found.', 404);
+        }
+        if (!$this->limiter->hit('public-hold:' . $tenant['id'] . ':' . $request->clientIp(), self::HOLD_RATE_LIMIT, self::HOLD_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many attempts. Try again shortly.', 429);
+        }
+        $token = $this->holdToken($request->body()['hold_token'] ?? null);
+        $hold = $token === null ? null : $this->holds->findActiveByTokenHash(hash('sha256', $token));
+        if ($token === null || $hold === null || (int) $hold['tenant_id'] !== (int) $tenant['id']) {
+            return ApiResponse::error('HOLD_EXPIRED', 'Your reservation expired.', 410);
+        }
+        $left = $this->holdService->extend((int) $tenant['id'], (int) $hold['branch_id'], $token);
+        if ($left === null) {
+            // Out of extensions: report what is left so the page can say so.
+            return ApiResponse::ok(['expires_in' => $this->holdService->secondsLeft((int) $tenant['id'], $token) ?? 0, 'extended' => false]);
+        }
+
+        return ApiResponse::ok(['expires_in' => $left, 'extended' => true]);
+    }
+
+    /** Idempotent: unknown, expired and converted tokens all answer ok.
+     * @param array<string, string> $params
+     */
+    public function releaseHold(Request $request, array $params): Response
+    {
+        $tenant = $this->tenant($params);
+        if ($tenant === null) {
+            return ApiResponse::error('NOT_FOUND', 'Booking page not found.', 404);
+        }
+        if (!$this->limiter->hit('public-hold:' . $tenant['id'] . ':' . $request->clientIp(), self::HOLD_RATE_LIMIT, self::HOLD_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many attempts. Try again shortly.', 429);
+        }
+        $token = $this->holdToken($request->body()['hold_token'] ?? null);
+        if ($token !== null) {
+            $this->holdService->release((int) $tenant['id'], $token);
+        }
+
+        return ApiResponse::ok(['released' => true]);
     }
 
     /** @param array<string, string> $params */
@@ -497,7 +641,9 @@ final class BookingPageController
             // and create() (which excludes this hold) is the arbiter.
             $hold = $this->holds->findActiveByTokenHash(hash('sha256', $holdToken));
             if ($hold === null || (int) $hold['tenant_id'] !== (int) $tenant['id']) {
-                return ApiResponse::error('HOLD_EXPIRED', 'Your reservation expired — pick the time again.', 410, ['time' => 'Reservation expired. Pick the time again.']);
+                // The page re-holds and retries on HOLD_EXPIRED; alternatives
+                // cover the case where the time has gone meanwhile.
+                return $this->conflict('HOLD_EXPIRED', 'Your reservation expired — pick the time again.', 410, (int) $tenant['id'], $branch, $service, $staffId, $date, $time, (string) $tenant['timezone']);
             }
             $holdItems = $this->holds->itemsFor((int) $tenant['id'], (int) $hold['id']);
             $holdStaffId = (int) ($holdItems[0]['staff_id'] ?? 0);
@@ -517,7 +663,7 @@ final class BookingPageController
         } else {
             $staff = $this->pickStaff((int) $tenant['id'], $branch, $service, $staffId, $date, $time, (string) $tenant['timezone']);
             if ($staff === null) {
-                return ApiResponse::error('SLOT_UNAVAILABLE', 'That time is no longer available. Pick another.', 409, ['time' => 'Pick another time.']);
+                return $this->conflict('SLOT_UNAVAILABLE', 'That time was just taken. Pick another.', 409, (int) $tenant['id'], $branch, $service, $staffId, $date, $time, (string) $tenant['timezone']);
             }
         }
 
@@ -546,6 +692,10 @@ final class BookingPageController
                 $gate['verified'],
             );
         } catch (TransitionException $e) {
+            if (in_array($e->apiCode, ['SLOT_UNAVAILABLE', 'STAFF_UNAVAILABLE', 'RESOURCE_UNAVAILABLE', 'HOLD_EXPIRED'], true)) {
+                return $this->conflict($e->apiCode, $e->getMessage(), $e->status, (int) $tenant['id'], $branch, $service, null, $date, $time, (string) $tenant['timezone']);
+            }
+
             return ApiResponse::error($e->apiCode, $e->getMessage(), $e->status, $e->fields ?: null);
         }
 
@@ -646,6 +796,83 @@ final class BookingPageController
         }
 
         return null;
+    }
+
+    /** A well-formed 48-hex hold token, or null. */
+    private function holdToken(mixed $value): ?string
+    {
+        $token = is_string($value) ? trim($value) : '';
+
+        return strlen($token) === 48 && ctype_xdigit($token) ? strtolower($token) : null;
+    }
+
+    /**
+     * First day after $date, within the scan window, with any bookable
+     * slot; stops at the first hit.
+     *
+     * @param array<string, mixed> $branch
+     * @param array<string, mixed> $service
+     */
+    private function nextAvailableDate(int $tenantId, array $branch, array $service, ?int $staffId, string $date, string $timezone): ?string
+    {
+        $day = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, new \DateTimeZone('UTC'));
+        if ($day === false) {
+            return null;
+        }
+        for ($i = 1; $i <= self::NEXT_AVAILABLE_SCAN_DAYS; $i++) {
+            $candidate = $day->modify("+{$i} days")->format('Y-m-d');
+            if ($this->availability->hasAnySlot($tenantId, $branch, $service, $staffId, $candidate, $timezone)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Conflict response carrying the nearest open times on the same day
+     * (and the next open date when the day is full), so the page can offer
+     * a one-tap re-pick instead of sending the customer back to the grid.
+     *
+     * @param array<string, mixed> $branch
+     * @param array<string, mixed> $service
+     */
+    private function conflict(
+        string $code,
+        string $message,
+        int $status,
+        int $tenantId,
+        array $branch,
+        array $service,
+        ?int $staffId,
+        string $date,
+        string $time,
+        string $timezone,
+    ): Response {
+        $alternatives = [];
+        $nextAvailable = null;
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) {
+            $slots = $this->availability->slots($tenantId, $branch, $service, $staffId, $date, $timezone);
+            $wanted = preg_match('/^(\d{2}):(\d{2})$/', $time, $m) === 1 ? (int) $m[1] * 60 + (int) $m[2] : 0;
+            $distance = static function (array $slot) use ($wanted): int {
+                [$h, $i] = array_map('intval', explode(':', (string) $slot['start_time']));
+
+                return abs($h * 60 + $i - $wanted);
+            };
+            usort($slots, static fn(array $a, array $b): int => $distance($a) <=> $distance($b));
+            $alternatives = array_slice($slots, 0, self::ALTERNATIVES);
+            usort($alternatives, static fn(array $a, array $b): int => strcmp((string) $a['start_time'], (string) $b['start_time']));
+            if ($alternatives === []) {
+                $nextAvailable = $this->nextAvailableDate($tenantId, $branch, $service, $staffId, $date, $timezone);
+            }
+        }
+
+        $details = ['time' => 'Pick another time.', 'alternatives' => $alternatives];
+        if ($nextAvailable !== null) {
+            $details['next_available'] = $nextAvailable;
+        }
+
+        return ApiResponse::error($code, $message, $status, $details);
     }
 
     /** @param array<string, mixed> $service */

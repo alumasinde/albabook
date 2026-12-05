@@ -414,6 +414,32 @@
   .slot-chip.is-selected {
     @apply border-primary bg-primary text-white hover:bg-primary;
   }
+  /* Waiting for the server to reserve the picked time. */
+  .slot-chip.is-holding {
+    @apply animate-pulse cursor-wait;
+  }
+  .slot-hint {
+    @apply mb-2 text-sm text-muted;
+  }
+  /* "We're holding 10:30 for you" — booking page, time and details steps. */
+  .hold-banner {
+    @apply mt-4 flex items-center gap-2 rounded-lg border border-primary/20 bg-primary-soft/60 px-3 py-2 text-sm text-ink;
+  }
+  .hold-banner > i {
+    @apply text-primary-strong;
+  }
+  .hold-banner.is-warning {
+    @apply border-warning/30 bg-warning-soft text-warning-strong;
+  }
+  .hold-banner.is-warning > i {
+    @apply text-warning-strong;
+  }
+  .hold-banner.is-muted {
+    @apply border-line bg-surface text-muted;
+  }
+  .hold-banner.is-muted > i {
+    @apply text-muted;
+  }
 
   /* ------------------------------------------------------ Public booking page */
   .booking-page {

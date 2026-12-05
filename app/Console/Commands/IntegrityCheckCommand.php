@@ -29,7 +29,7 @@ final class IntegrityCheckCommand implements Command
 {
     // appointment_statuses.blocks_time is the documented source of truth —
     // the check stays correct if a new blocking status is ever added.
-    private const BLOCKING = "SELECT code FROM appointment_statuses WHERE blocks_time = 1";
+    private const BLOCKING = 'SELECT code FROM appointment_statuses WHERE blocks_time = 1';
 
     public function __construct(private readonly Database $db) {}
 
@@ -50,7 +50,7 @@ final class IntegrityCheckCommand implements Command
         $violations += $this->check(
             $output,
             'staff_overlap',
-            "SELECT DISTINCT a.tenant_id, ai.staff_id, ai.appointment_id, ai2.appointment_id
+            'SELECT DISTINCT a.tenant_id, ai.staff_id, ai.appointment_id, ai2.appointment_id
                FROM appointment_items ai
                JOIN appointments a ON a.tenant_id = ai.tenant_id AND a.id = ai.appointment_id
                JOIN appointment_items ai2
@@ -60,9 +60,9 @@ final class IntegrityCheckCommand implements Command
                 AND ai2.appointment_id <> ai.appointment_id
                JOIN appointments a2 ON a2.tenant_id = ai2.tenant_id AND a2.id = ai2.appointment_id
               WHERE ai.staff_id IS NOT NULL
-                AND a.status IN (" . self::BLOCKING . ")
-                AND a2.status IN (" . self::BLOCKING . ")
-                AND ai.appointment_id < ai2.appointment_id",
+                AND a.status IN (' . self::BLOCKING . ')
+                AND a2.status IN (' . self::BLOCKING . ')
+                AND ai.appointment_id < ai2.appointment_id',
         );
 
         // Over-capacity is evaluated at every allocation's occupied_start —
@@ -71,7 +71,7 @@ final class IntegrityCheckCommand implements Command
         $violations += $this->check(
             $output,
             'resource_capacity',
-            "SELECT x.resource_id, x.occupied_start_at, SUM(x.qty) AS concurrent_qty, r.capacity
+            'SELECT x.resource_id, x.occupied_start_at, SUM(x.qty) AS concurrent_qty, r.capacity
                FROM (
                  SELECT ar.tenant_id, ar.resource_id, ar.occupied_start_at, ar2.quantity AS qty
                    FROM appointment_resources ar
@@ -83,34 +83,34 @@ final class IntegrityCheckCommand implements Command
                     AND ar2.occupied_end_at > ar.occupied_start_at
                    JOIN appointment_items ai2 ON ai2.tenant_id = ar2.tenant_id AND ai2.id = ar2.appointment_item_id
                    JOIN appointments a2 ON a2.tenant_id = ar2.tenant_id AND a2.id = ai2.appointment_id
-                  WHERE a.status IN (" . self::BLOCKING . ")
-                    AND a2.status IN (" . self::BLOCKING . ")
+                  WHERE a.status IN (' . self::BLOCKING . ')
+                    AND a2.status IN (' . self::BLOCKING . ')
                ) x
                JOIN resources r ON r.tenant_id = x.tenant_id AND r.id = x.resource_id
               GROUP BY x.tenant_id, x.resource_id, x.occupied_start_at, r.capacity
-             HAVING concurrent_qty > r.capacity",
+             HAVING concurrent_qty > r.capacity',
         );
 
         $violations += $this->check(
             $output,
             'item_window_desync',
-            "SELECT ai.tenant_id, ai.appointment_id, ai.id
+            'SELECT ai.tenant_id, ai.appointment_id, ai.id
                FROM appointment_items ai
                JOIN appointments a ON a.tenant_id = ai.tenant_id AND a.id = ai.appointment_id
               WHERE ai.start_at <> a.start_at OR ai.end_at <> a.end_at
                  OR ai.occupied_start_at <> ai.start_at - INTERVAL ai.buffer_before_minutes MINUTE
-                 OR ai.occupied_end_at <> ai.end_at + INTERVAL ai.buffer_after_minutes MINUTE",
+                 OR ai.occupied_end_at <> ai.end_at + INTERVAL ai.buffer_after_minutes MINUTE',
         );
 
         $violations += $this->check(
             $output,
             'live_without_item',
-            "SELECT a.tenant_id, a.id, a.uuid
+            'SELECT a.tenant_id, a.id, a.uuid
                FROM appointments a
-              WHERE a.status IN (" . self::BLOCKING . ")
+              WHERE a.status IN (' . self::BLOCKING . ')
                 AND (NOT EXISTS (SELECT 1 FROM appointment_items ai
                                    WHERE ai.tenant_id = a.tenant_id AND ai.appointment_id = a.id)
-                     OR a.staff_id IS NULL)",
+                     OR a.staff_id IS NULL)',
         );
 
         $violations += $this->check(

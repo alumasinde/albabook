@@ -184,7 +184,7 @@ final class MessageRenderer
     {
         $out = (string) preg_replace_callback(
             '/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{\s*([a-zA-Z0-9_]+)\s*\}/',
-            static fn (array $m): string => $values[($m[2] ?? '') !== '' ? $m[2] : $m[1]] ?? '',
+            static fn(array $m): string => $values[($m[2] ?? '') !== '' ? $m[2] : $m[1]] ?? '',
             $text,
         );
 

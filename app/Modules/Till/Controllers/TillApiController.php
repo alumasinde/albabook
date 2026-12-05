@@ -16,9 +16,9 @@ use App\Modules\Tax\Etims\EtimsException;
 use App\Modules\Tax\Etims\EtimsService;
 use App\Modules\Till\Repositories\TillRepository;
 use App\Shared\Http\ApiResponse;
-use Psr\Log\LoggerInterface;
 use App\Shared\Support\UuidFactory;
 use App\Tenancy\TenantContext;
+use Psr\Log\LoggerInterface;
 
 /**
  * Private JSON API for the till (session-authenticated, D-008). The

@@ -40,7 +40,10 @@ final class SessionLifecycleTest extends Phase2TestCase
         self::assertSame($userId, $resolved->userId);
         self::assertFalse($resolved->mfaVerified);
 
-        $stored = $this->pdo->query('SELECT session_token_hash FROM user_sessions')->fetchAll(\PDO::FETCH_COLUMN);
+        // Scoped to this user: non-transactional suites may leave other sessions behind.
+        $stmt = $this->pdo->prepare('SELECT session_token_hash FROM user_sessions WHERE user_id = ?');
+        $stmt->execute([$userId]);
+        $stored = $stmt->fetchAll(\PDO::FETCH_COLUMN);
         self::assertSame([hash('sha256', $issued->token)], array_values($stored), 'only the hash is stored');
     }
 

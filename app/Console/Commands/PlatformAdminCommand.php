@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Modules\Auth\PlatformPermission;
 use App\Console\Command;
 use App\Console\Output;
+use App\Modules\Auth\PlatformPermission;
 use App\Modules\Platform\Repositories\PlatformUserRepository;
 use App\Shared\Security\PasswordHasher;
 use App\Shared\Security\PasswordPolicy;

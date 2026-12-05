@@ -97,7 +97,9 @@ final class CustomersApiController
         }
 
         $dup = $this->customers->findActiveByPhoneOrEmail(
-            $tenant->tenantId, $data['phone_e164'] ?? null, $data['email'] ?? null,
+            $tenant->tenantId,
+            $data['phone_e164'] ?? null,
+            $data['email'] ?? null,
         );
         if ($dup !== null) {
             return ApiResponse::error('DUPLICATE', 'A customer with this phone or email already exists.', 409, [

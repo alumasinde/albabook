@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Repositories;
 
-use App\Modules\Auth\Services\MfaService;
 use App\Core\Database\Database;
+use App\Modules\Auth\Services\MfaService;
 
 /**
  * Platform administrators are a separate identity table from tenant users

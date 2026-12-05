@@ -87,8 +87,8 @@ final class OutboxDispatcher
             $attempts = (int) $stmt->fetchColumn() + 1;
             $status = $attempts >= self::MAX_ATTEMPTS ? 'failed' : 'pending';
             $this->db->pdo()->prepare(
-                "UPDATE outbox_events SET status = :s, attempts = :a, last_error = :e,
-                        available_at = :retry WHERE id = :id",
+                'UPDATE outbox_events SET status = :s, attempts = :a, last_error = :e,
+                        available_at = :retry WHERE id = :id',
             )->execute([
                 's' => $status,
                 'a' => $attempts,

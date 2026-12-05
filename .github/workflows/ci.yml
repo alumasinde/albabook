@@ -4,65 +4,110 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch/PR cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   php:
-    name: PHP 8.3 · MySQL 8.4
+    name: PHP ${{ matrix.php }} · MySQL 8.4
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: albabook_test
-          MYSQL_USER: albabook
-          MYSQL_PASSWORD: albabook
-          MYSQL_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-          --health-interval=5s --health-timeout=5s --health-retries=30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.2 is the floor in composer.json (config.platform); 8.3 is what the
+        # production image runs (docker/php/Dockerfile.prod).
+        php: ['8.2', '8.3']
 
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_USERNAME: albabook
       DB_PASSWORD: albabook
+      # A missing database fails the run instead of skipping DB tests, and the
+      # MySQL-8 guard can never be skipped here (D-009).
       TEST_DB_REQUIRED: 1
+      ALLOW_MARIADB: 0
 
     steps:
       - uses: actions/checkout@v4
 
+      # Started with docker run rather than a `services:` block so the server
+      # gets the same flags as docker-compose.yml / docker-compose.prod.yml:
+      # UTC, utf8mb4_unicode_ci, strict sql_mode, lock wait timeout and the
+      # trigger permission the append-only audit_logs table needs. Tests then
+      # run against what production runs, not MySQL's defaults.
+      - name: Start MySQL 8.4 (production flags)
+        run: |
+          docker run -d --name mysql -p 3306:3306 \
+            -e MYSQL_DATABASE=albabook_test \
+            -e MYSQL_USER=albabook \
+            -e MYSQL_PASSWORD=albabook \
+            -e MYSQL_ROOT_PASSWORD=root \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" \
+            --health-interval=3s --health-timeout=5s --health-retries=60 \
+            mysql:8.4 \
+            --default-time-zone=+00:00 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_unicode_ci \
+            --sql-mode=ONLY_FULL_GROUP_BY,STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION \
+            --innodb-lock-wait-timeout=10 \
+            --log-bin-trust-function-creators=1
+
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          extensions: pdo_mysql, mbstring, openssl
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring, openssl, json
+          ini-values: memory_limit=1G
           coverage: none
           tools: composer:v2
 
-      - name: Allow triggers without SUPER (audit_logs append-only)
-        run: mysql -h 127.0.0.1 -uroot -proot -e "SET GLOBAL log_bin_trust_function_creators = 1;"
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Composer
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
-          path: ~/.cache/composer
-          key: composer-${{ hashFiles('composer.lock') }}
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php${{ matrix.php }}-
+
+      - name: Validate composer.json / composer.lock
+        run: composer validate --strict --no-check-publish
 
       - run: composer install --no-interaction --no-progress --prefer-dist
 
+      - name: Security advisories (Composer)
+        run: composer audit --locked --abandoned=report
+
+      # Static checks run on one PHP version only; they do not depend on it.
       - name: Code style
+        if: matrix.php == '8.3'
         run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Static analysis
+        if: matrix.php == '8.3'
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-      - name: Tests (unit, integration on MySQL 8.4, feature)
-        run: vendor/bin/phpunit
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = "healthy" ] && break
+            sleep 3
+          done
+          docker inspect -f '{{.State.Health.Status}}' mysql | grep -q healthy || { docker logs mysql; exit 1; }
+          mysql -h 127.0.0.1 -uroot -proot -N -e "SELECT VERSION(), @@global.time_zone, @@global.collation_server, @@global.sql_mode"
+
+      - name: Tests (unit, integration on MySQL 8.4, feature, concurrency)
+        run: vendor/bin/phpunit --display-skipped --display-warnings
 
       - name: Migrations apply from scratch and report clean
         env:
@@ -73,6 +118,15 @@ jobs:
           php bin/console migrate:fresh
           php bin/console migrate:status
 
+      - name: Booking integrity check on a seeded database
+        env:
+          APP_ENV: testing
+          APP_KEY: base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+          DB_DATABASE: albabook_test
+        run: |
+          php bin/console db:seed
+          php bin/console booking:integrity-check
+
       - name: Translation gaps (report only; --strict before launch)
         env:
           APP_ENV: testing
@@ -80,9 +134,14 @@ jobs:
           DB_DATABASE: albabook_test
         run: php bin/console lang:check
 
+      - name: MySQL logs on failure
+        if: failure()
+        run: docker logs mysql 2>&1 | tail -100
+
   assets:
     name: Front-end build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,4 +149,50 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Security advisories (npm)
+        run: npm audit --audit-level=high
       - run: npm run build
+      - name: Built assets are complete
+        run: |
+          test -s public/assets/css/app.css
+          test -s public/assets/manifest.json
+          node -e "const m=require('./public/assets/manifest.json'); for (const f of ['css/app.css','js/app.js','js/pages/booking.js']) if (!m[f]) { console.error('missing from manifest: '+f); process.exit(1); }"
+      - name: JavaScript syntax
+        run: for f in $(find resources/js -name '*.js'); do node --check "$f" || exit 1; done
+
+  docker:
+    name: Production images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build PHP-FPM image
+        run: docker build -f docker/php/Dockerfile.prod -t albabook-app:ci .
+
+      - name: Build nginx image
+        run: docker build -f docker/nginx/Dockerfile.prod -t albabook-web:ci .
+
+      - name: Image ships migrations but no secrets, customer data or tests
+        run: |
+          docker run --rm albabook-app:ci sh -ec '
+            ls database/migrations/*.sql >/dev/null
+            for p in .env .env.production tls storage/private/dev-test-accounts.md tests .git; do
+              if [ -e "$p" ]; then echo "must not be in the image: $p"; exit 1; fi
+            done'
+
+      - name: PHP image has the required extensions and no dev tooling
+        run: |
+          docker run --rm albabook-app:ci php -m | tee /tmp/modules.txt
+          for ext in pdo_mysql mbstring openssl json "Zend OPcache"; do
+            grep -qi "^${ext}$" /tmp/modules.txt || { echo "missing extension: ${ext}"; exit 1; }
+          done
+          docker run --rm albabook-app:ci sh -c 'test ! -d vendor/phpunit && test ! -d vendor/phpstan' \
+            || { echo "dev dependencies leaked into the production image"; exit 1; }
+
+      - name: nginx config is valid (prod.conf)
+        run: |
+          mkdir -p /tmp/tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=albabook.co.ke" \
+            -keyout /tmp/tls/privkey.pem -out /tmp/tls/fullchain.pem
+          docker run --rm --add-host app:127.0.0.1 -v /tmp/tls:/etc/nginx/tls:ro albabook-web:ci nginx -t

@@ -173,7 +173,7 @@ final class WhatsAppSettings
         );
         $stmt->execute($tenantId === null ? [] : ['t' => $tenantId]);
 
-        return array_map(static function (array $r): array {
+        return array_values(array_map(static function (array $r): array {
             $params = json_decode((string) ($r['wa_params'] ?? '[]'), true);
 
             return [
@@ -183,7 +183,7 @@ final class WhatsAppSettings
                 'params' => is_array($params) ? array_values(array_map('strval', $params)) : [],
                 'body' => (string) $r['body'],
             ];
-        }, $stmt->fetchAll());
+        }, $stmt->fetchAll()));
     }
 
     private function ownAccountConnected(int $tenantId): bool

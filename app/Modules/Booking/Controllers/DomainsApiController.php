@@ -7,7 +7,6 @@ namespace App\Modules\Booking\Controllers;
 use App\Core\Config\Config;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
-use App\Core\Validation\ValidationException;
 use App\Modules\Auth\Context\MembershipContext;
 use App\Modules\Billing\Services\FeatureGate;
 use App\Shared\Http\ApiResponse;

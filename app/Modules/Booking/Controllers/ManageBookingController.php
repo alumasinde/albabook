@@ -12,12 +12,12 @@ use App\Modules\Appointments\Services\AppointmentTransitionService;
 use App\Modules\Appointments\Services\ManualBookingService;
 use App\Modules\Appointments\Services\TransitionException;
 use App\Modules\Booking\Repositories\BookingPageRepository;
-use App\Tenancy\TenantRepository;
 use App\Shared\Http\ApiResponse;
-use App\Shared\Security\RateLimiter;
 use App\Shared\Money\CurrencyFormatter;
 use App\Shared\Money\Money;
+use App\Shared\Security\RateLimiter;
 use App\Shared\Time\DateTimeService;
+use App\Tenancy\TenantRepository;
 
 /**
  * Customer self-service (booking-engine.md §18, decisions.md D-008): the

@@ -34,8 +34,8 @@ final class CleanupService
     public function expireVerificationCodes(): int
     {
         $stmt = $this->db->pdo()->exec(
-            "UPDATE booking_verification_codes SET consumed_at = UTC_TIMESTAMP()
-              WHERE consumed_at IS NULL AND expires_at <= UTC_TIMESTAMP()",
+            'UPDATE booking_verification_codes SET consumed_at = UTC_TIMESTAMP()
+              WHERE consumed_at IS NULL AND expires_at <= UTC_TIMESTAMP()',
         );
 
         return $stmt === false ? 0 : $stmt;

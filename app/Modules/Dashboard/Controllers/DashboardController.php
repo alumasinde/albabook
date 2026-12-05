@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Dashboard\Controllers;
 
-use App\Modules\Auth\Context\MembershipContext;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\View\View;
 use App\Modules\Auth\Context\AuthContext;
+use App\Modules\Auth\Context\MembershipContext;
 use App\Tenancy\Support\SupportAccess;
 use App\Tenancy\TenantContext;
 

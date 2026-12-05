@@ -97,6 +97,7 @@ final class BookingPageRepository
     {
         $stmt = $this->db->pdo()->prepare(
             'SELECT s.id, s.uuid, s.name, s.description, s.duration_minutes,
+                    s.buffer_before_minutes, s.buffer_after_minutes,
                     s.price_type, s.price_amount_minor, s.min_amount_minor, s.max_amount_minor, s.currency,
                     sc.name AS category_name
              FROM services s

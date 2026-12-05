@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Seeders;
 
+use App\Core\Database\Database;
 use App\Modules\Auth\PlatformPermission;
 use App\Modules\Auth\TenantPermission;
-use App\Core\Database\Database;
 
 /**
  * Writes the canonical permission catalogue (plan.md §14.2). Identifiers come

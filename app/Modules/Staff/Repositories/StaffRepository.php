@@ -171,7 +171,7 @@ final class StaffRepository
         return (int) $stmt->fetchColumn() > 0;
     }
 
-    /** @param array<string, mixed> $data */
+    /**  */
     /** Live staff count for the max_staff plan gate. */
     public function countActive(int $tenantId): int
     {
@@ -191,7 +191,8 @@ final class StaffRepository
                 email, phone_e164, bio, commission_pct, booking_priority, is_bookable_online, status, created_at, updated_at)
              VALUES (:uuid, :tenant_id, :tenant_user_id, :first_name, :last_name, :display_name,
                 :email, :phone_e164, :bio, :commission_pct, :booking_priority, :is_bookable_online, :status, NOW(), NOW())',
-        )->execute($data);
+            // Optional since migration 024; native prepares reject a missing key (HY093).
+        )->execute($data + ['commission_pct' => null]);
 
         return (int) $this->db->pdo()->lastInsertId();
     }

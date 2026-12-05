@@ -16,7 +16,10 @@ final class DatabaseSessionTest extends DatabaseTestCase
     {
         $version = (string) $this->pdo->query('SELECT VERSION()')->fetchColumn();
 
-        if (str_contains(strtolower($version), 'mariadb') && (string) env('ALLOW_MARIADB', '0') === '1') {
+        // ALLOW_MARIADB is a local-development escape hatch only: when the
+        // database is required (CI sets TEST_DB_REQUIRED=1) it is ignored.
+        $required = (string) env('TEST_DB_REQUIRED', '0') === '1';
+        if (!$required && str_contains(strtolower($version), 'mariadb') && (string) env('ALLOW_MARIADB', '0') === '1') {
             self::markTestSkipped('MariaDB is allowed for Phase 1 local development (ALLOW_MARIADB=1); Docker and CI must run MySQL 8 (D-009).');
         }
 

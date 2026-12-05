@@ -189,7 +189,10 @@ final class ChannelSender
         ];
     }
 
-    /** @param array<string, mixed> $credentials */
+    /**
+     * @param array<string, mixed> $credentials
+     * @param array{name: string, language: string, params: list<string>}|null $template
+     */
     private function dispatch(string $provider, array $credentials, string $senderId, string $recipient, string $text, ?array $template = null): void
     {
         match ($provider) {

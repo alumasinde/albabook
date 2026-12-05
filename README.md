@@ -175,6 +175,7 @@ their Settings and stored encrypted, never in `.env`.
 
 ## Everyday commands
 
+
 ```bash
 composer test                # all suites (unit, integration on MySQL, feature, security, concurrency)
 composer test:unit

@@ -8,7 +8,6 @@ use App\Core\Config\Config;
 use App\Core\Http\HttpException;
 use App\Core\Http\Request;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
-use App\Modules\Auth\Exceptions\TooManyAttemptsException;
 use App\Modules\Auth\Mfa\MfaSubject;
 use App\Modules\Auth\Repositories\MfaRepository;
 use App\Modules\Platform\Dto\IssuedPlatformSession;

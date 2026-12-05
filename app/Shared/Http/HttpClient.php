@@ -53,10 +53,16 @@ final class HttpClient
         if ($ch === false) {
             throw new \RuntimeException('Could not initialise HTTP client.');
         }
-        $methodOptions = $method === 'GET'
-            ? [CURLOPT_HTTPGET => true]
-            : [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_POSTFIELDS => (string) $body];
-        curl_setopt_array($ch, $methodOptions + [
+        if ($method === 'GET') {
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+        } else {
+            if ($method === '') {
+                throw new \InvalidArgumentException('HTTP method is required.');
+            }
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, (string) $body);
+        }
+        curl_setopt_array($ch, [
             CURLOPT_HTTPHEADER => $headerLines,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => $timeoutSeconds,

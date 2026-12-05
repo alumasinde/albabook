@@ -78,10 +78,10 @@ final class AuditDailyCommand implements Command
             $boundaryDb = $this->dates->toDb($boundary);
 
             $stmt = $this->db->pdo()->prepare(
-                "SELECT id, uuid, status, version FROM appointments
+                'SELECT id, uuid, status, version FROM appointments
                  WHERE tenant_id = :t AND branch_id = :b AND end_at < :boundary
                    AND status IN (SELECT code FROM appointment_statuses WHERE NOT is_terminal)
-                 ORDER BY end_at",
+                 ORDER BY end_at',
             );
             $stmt->execute(['t' => $tenantId, 'b' => $branchId, 'boundary' => $boundaryDb]);
             /** @var list<array{id: int, uuid: string, status: string, version: int}> $stale */

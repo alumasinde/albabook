@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use App\Modules\Auth\PlatformPermission;
 use App\Core\Routing\RouteRegistrar;
 use App\Middleware\PlatformGuestOnlyMiddleware;
 use App\Middleware\PlatformPermissionMiddleware;
 use App\Middleware\PlatformRequireAuthMiddleware;
+use App\Modules\Auth\PlatformPermission;
 use App\Modules\Platform\Controllers\AuditLogsController;
 use App\Modules\Platform\Controllers\DashboardController;
 use App\Modules\Platform\Controllers\LeadsController;
 use App\Modules\Platform\Controllers\LoginController;
-use App\Modules\Platform\Controllers\PlansController;
 use App\Modules\Platform\Controllers\LogoutController;
 use App\Modules\Platform\Controllers\MfaEnrollmentController;
+use App\Modules\Platform\Controllers\PlansController;
 use App\Modules\Platform\Controllers\SupportSessionController;
 use App\Modules\Platform\Controllers\TenantsController;
 use App\Modules\Platform\Controllers\TwoFactorController;

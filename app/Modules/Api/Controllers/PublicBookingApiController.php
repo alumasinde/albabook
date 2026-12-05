@@ -38,6 +38,9 @@ final class PublicBookingApiController
     private const WRITE_RATE_WINDOW = 600;
     private const LOOKUP_RATE_LIMIT = 6;
     private const LOOKUP_RATE_WINDOW = 600;
+    /** Availability reads per IP per business (the slot engine is not free). */
+    private const READ_RATE_LIMIT = 120;
+    private const READ_RATE_WINDOW = 60;
 
     public function __construct(
         private readonly TenantRepository $tenants,
@@ -67,8 +70,11 @@ final class PublicBookingApiController
         $body = $request->body();
         $branchId = (int) ($body['branch_id'] ?? 0);
         $result = $this->verification->send(
-            (int) $tenant['id'], (string) $tenant['name'], $branchId > 0 ? $branchId : null,
-            is_scalar($body['phone'] ?? null) ? (string) $body['phone'] : '', $request->clientIp(),
+            (int) $tenant['id'],
+            (string) $tenant['name'],
+            $branchId > 0 ? $branchId : null,
+            is_scalar($body['phone'] ?? null) ? (string) $body['phone'] : '',
+            $request->clientIp(),
         );
         if (!$result['ok']) {
             return ApiResponse::error((string) $result['code'], (string) $result['message'], $result['code'] === 'RATE_LIMITED' ? 429 : 422, ['phone' => (string) $result['message']]);
@@ -196,9 +202,14 @@ final class PublicBookingApiController
             $date = $cursor->format('Y-m-d');
             $days[] = [
                 'date' => $date,
-                'available' => $this->availability->slots(
-                    (int) $tenant['id'], $branch, $service, $staffId, $date, $branchTz,
-                ) !== [],
+                'available' => $this->availability->hasAnySlot(
+                    (int) $tenant['id'],
+                    $branch,
+                    $service,
+                    $staffId,
+                    $date,
+                    $branchTz,
+                ),
             ];
             $cursor = $cursor->modify('+1 day');
         }
@@ -274,7 +285,7 @@ final class PublicBookingApiController
                 hash('sha256', 'hold:' . $request->clientIp()),
             );
         } catch (TransitionException $e) {
-            return $this->withAlternatives($e, (int) $tenant['id'], $branch, $service, $staffId, $date);
+            return $this->withAlternatives($e, (int) $tenant['id'], $branch, $service, $staffId, $date, (string) $tenant['timezone']);
         }
 
         return ApiResponse::ok([
@@ -298,6 +309,37 @@ final class PublicBookingApiController
         $this->holdService->release((int) $tenant['id'], $token);
 
         return ApiResponse::ok(['released' => true]);
+    }
+
+    /**
+     * Keep a hold alive while the client collects customer details; total
+     * lifetime stays capped (BookingHoldService::extend).
+     *
+     * @param array<string, string> $params
+     */
+    public function extendHold(Request $request, array $params): Response
+    {
+        $tenant = $this->resolveTenant($params);
+        if ($tenant === null) {
+            return ApiResponse::error('BUSINESS_NOT_FOUND', 'Business not found.', 404);
+        }
+        if (!$this->limiter->hit('api-write:' . $tenant['id'] . ':' . $request->clientIp(), self::WRITE_RATE_LIMIT, self::WRITE_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many attempts. Try again shortly.', 429);
+        }
+        $token = strtolower(trim((string) ($params['holdToken'] ?? '')));
+        if (strlen($token) !== 48 || !ctype_xdigit($token)) {
+            return ApiResponse::error('VALIDATION_FAILED', 'Invalid hold token.', 422);
+        }
+        $hold = $this->holds->findActiveByTokenHash(hash('sha256', $token));
+        if ($hold === null || (int) $hold['tenant_id'] !== (int) $tenant['id']) {
+            return ApiResponse::error('HOLD_EXPIRED', 'The hold has expired.', 410);
+        }
+        $left = $this->holdService->extend((int) $tenant['id'], (int) $hold['branch_id'], $token);
+
+        return ApiResponse::ok([
+            'extended' => $left !== null,
+            'expires_in' => $left ?? $this->holdService->secondsLeft((int) $tenant['id'], $token) ?? 0,
+        ]);
     }
 
     /** @param array<string, string> $params */
@@ -328,8 +370,10 @@ final class PublicBookingApiController
             return ApiResponse::error('VALIDATION_FAILED', 'Check the highlighted fields.', 422, $fields);
         }
         $gate = $this->verification->gate(
-            (int) $tenant['id'], $this->pages->policy((int) $tenant['id'], (int) $branch['id']),
-            $customer['phone'], is_scalar($body['verification_token'] ?? null) ? (string) $body['verification_token'] : '',
+            (int) $tenant['id'],
+            $this->pages->policy((int) $tenant['id'], (int) $branch['id']),
+            $customer['phone'],
+            is_scalar($body['verification_token'] ?? null) ? (string) $body['verification_token'] : '',
         );
         if ($gate['error'] !== null) {
             $prefixed = [];
@@ -369,7 +413,13 @@ final class PublicBookingApiController
             // Contract allows "any" — first available candidate wins.
             foreach ($this->availability->candidates((int) $tenant['id'], (int) $service['id'], (int) $branch['id']) as $member) {
                 if ($this->availability->slotAvailableForStaff(
-                    (int) $tenant['id'], $branch, $service, (int) $member['id'], $date, $time, $branchTz,
+                    (int) $tenant['id'],
+                    $branch,
+                    $service,
+                    (int) $member['id'],
+                    $date,
+                    $time,
+                    $branchTz,
                 )) {
                     $staffId = (int) $member['id'];
                     break;
@@ -379,7 +429,13 @@ final class PublicBookingApiController
                 return ApiResponse::error('SLOT_UNAVAILABLE', 'That time is no longer available.', 409, ['time' => 'Pick another time.']);
             }
         } elseif ($holdToken === '' && !$this->availability->slotAvailableForStaff(
-            (int) $tenant['id'], $branch, $service, $staffId, $date, $time, $branchTz,
+            (int) $tenant['id'],
+            $branch,
+            $service,
+            $staffId,
+            $date,
+            $time,
+            $branchTz,
         )) {
             // A named staff member without a hold must still be a real slot
             // on the published grid: minimum notice, slot interval, working
@@ -410,7 +466,7 @@ final class PublicBookingApiController
                 $gate['verified'],
             );
         } catch (TransitionException $e) {
-            return $this->withAlternatives($e, (int) $tenant['id'], $branch, $service, $staffId, $date);
+            return $this->withAlternatives($e, (int) $tenant['id'], $branch, $service, $staffId, $date, (string) $tenant['timezone']);
         }
 
         return ApiResponse::ok([
@@ -624,6 +680,9 @@ final class PublicBookingApiController
         $tenant = $this->resolveTenant($params);
         if ($tenant === null) {
             return ApiResponse::error('BUSINESS_NOT_FOUND', 'Business not found.', 404);
+        }
+        if (!$this->limiter->hit('api-read:' . $tenant['id'] . ':' . $request->clientIp(), self::READ_RATE_LIMIT, self::READ_RATE_WINDOW)->allowed) {
+            return ApiResponse::error('RATE_LIMITED', 'Too many requests. Wait a moment and try again.', 429);
         }
 
         $serviceUuid = $this->firstServiceUuid((string) $request->query('items', (string) $request->query('service', '')));
@@ -861,10 +920,11 @@ final class PublicBookingApiController
         array $service,
         ?int $staffId,
         string $date,
+        string $tenantTimezone,
     ): Response {
         $details = $e->fields ?: null;
         if ($e->apiCode === 'SLOT_UNAVAILABLE' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1) {
-            $tz = (string) ($branch['timezone'] ?: 'Africa/Nairobi');
+            $tz = (string) ($branch['timezone'] ?: $tenantTimezone);
             $alternatives = array_slice(
                 array_map(
                     static fn(array $slot): string => (string) $slot['start_time'],

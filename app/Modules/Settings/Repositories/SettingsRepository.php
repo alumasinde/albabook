@@ -102,9 +102,9 @@ final class SettingsRepository
         }
 
         $this->db->pdo()->prepare(
-            "UPDATE tenant_settings
+            'UPDATE tenant_settings
              SET preferences = JSON_SET(COALESCE(preferences, JSON_OBJECT()), :path, :value)
-             WHERE tenant_id = :t",
+             WHERE tenant_id = :t',
         )->execute(['path' => '$.' . $key, 'value' => $value, 't' => $tenantId]);
     }
 

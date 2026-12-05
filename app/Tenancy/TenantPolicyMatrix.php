@@ -62,7 +62,7 @@ final class TenantPolicyMatrix
 
         return array_keys(array_filter(
             $this->allow[$status] ?? [],
-            static fn ($allowed): bool => $allowed === true,
+            static fn($allowed): bool => $allowed === true,
         ));
     }
 
@@ -77,11 +77,11 @@ final class TenantPolicyMatrix
             str_starts_with($permission, 'onboarding.') => 'onboarding.manage',
             str_starts_with($permission, 'billing.') => 'billing.view',
             $permission === 'reports.export',
-                str_starts_with($permission, 'exports.'),
-                str_starts_with($permission, 'data.') => 'data.export',
+            str_starts_with($permission, 'exports.'),
+            str_starts_with($permission, 'data.') => 'data.export',
             preg_match('/\.view(_own|_notes|_financial)?$/', $permission) === 1 => 'dashboard.view',
             str_starts_with($permission, 'appointments.'),
-                str_starts_with($permission, 'payments.') => 'booking.create',
+            str_starts_with($permission, 'payments.') => 'booking.create',
             default => 'business.manage',
         };
     }

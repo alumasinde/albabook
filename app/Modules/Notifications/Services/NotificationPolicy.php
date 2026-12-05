@@ -88,8 +88,8 @@ final class NotificationPolicy
     private function whatsappSetting(int $tenantId, string $key): string
     {
         $stmt = $this->db->pdo()->prepare(
-            "SELECT JSON_UNQUOTE(JSON_EXTRACT(COALESCE(preferences, JSON_OBJECT()), :p))
-               FROM tenant_settings WHERE tenant_id = :t",
+            'SELECT JSON_UNQUOTE(JSON_EXTRACT(COALESCE(preferences, JSON_OBJECT()), :p))
+               FROM tenant_settings WHERE tenant_id = :t',
         );
         $stmt->execute(['p' => '$.whatsapp.' . $key, 't' => $tenantId]);
         $value = $stmt->fetchColumn();

@@ -65,7 +65,7 @@ final class Database
             if ($isolation !== null) {
                 // Session scope works identically on MySQL 8 and MariaDB; the
                 // next-transaction form (SET TRANSACTION …) is ignored on MariaDB.
-                $previousIsolation = (string) $pdo->query('SELECT @@SESSION.transaction_isolation')->fetchColumn();
+                $previousIsolation = self::currentIsolation($pdo);
                 $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL ' . $isolation->value);
             }
 
@@ -100,6 +100,19 @@ final class Database
             if ($previousTimeout !== null) {
                 $pdo->exec('SET SESSION innodb_lock_wait_timeout = ' . $previousTimeout);
             }
+        }
+    }
+
+    /**
+     * MySQL 8 and MariaDB 11.1+ expose transaction_isolation; older MariaDB
+     * (10.x, common on XAMPP/Laragon) only has tx_isolation.
+     */
+    private static function currentIsolation(PDO $pdo): string
+    {
+        try {
+            return (string) $pdo->query('SELECT @@SESSION.transaction_isolation')->fetchColumn();
+        } catch (\PDOException) {
+            return (string) $pdo->query('SELECT @@SESSION.tx_isolation')->fetchColumn();
         }
     }
 

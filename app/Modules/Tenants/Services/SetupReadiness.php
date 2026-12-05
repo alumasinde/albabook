@@ -27,25 +27,42 @@ final class SetupReadiness
     public function check(int $tenantId): array
     {
         $items = [
-            $this->item('email', 'Verify your e-mail address', $this->ownerEmailVerified($tenantId), true,
-                '/verify-email', 'We sent a link when you signed up. Bookings cannot go live until it is verified.'),
+            $this->item(
+                'email',
+                'Verify your e-mail address',
+                $this->ownerEmailVerified($tenantId),
+                true,
+                '/verify-email',
+                'We sent a link when you signed up. Bookings cannot go live until it is verified.',
+            ),
             $this->item('branch', 'Add your location', $this->exists(
-                'SELECT 1 FROM branches WHERE tenant_id = :t AND is_active = 1 LIMIT 1', $tenantId,
+                'SELECT 1 FROM branches WHERE tenant_id = :t AND is_active = 1 LIMIT 1',
+                $tenantId,
             ), true, '/branches', 'Where customers come to you.'),
             $this->item('hours', 'Set opening hours', $this->exists(
                 'SELECT 1 FROM business_hours h JOIN branches b ON b.tenant_id = h.tenant_id AND b.id = h.branch_id
-                  WHERE h.tenant_id = :t AND b.is_active = 1 AND (h.effective_to IS NULL OR h.effective_to >= UTC_DATE()) LIMIT 1', $tenantId,
+                  WHERE h.tenant_id = :t AND b.is_active = 1 AND (h.effective_to IS NULL OR h.effective_to >= UTC_DATE()) LIMIT 1',
+                $tenantId,
             ), true, '/branches', 'The days and times your location is open.'),
             $this->item('service', 'Add a service customers can book online', $this->exists(
-                'SELECT 1 FROM services WHERE tenant_id = :t AND is_active = 1 AND is_bookable_online = 1 LIMIT 1', $tenantId,
+                'SELECT 1 FROM services WHERE tenant_id = :t AND is_active = 1 AND is_bookable_online = 1 LIMIT 1',
+                $tenantId,
             ), true, '/services', 'With its duration and price.'),
-            $this->item('staff', 'Assign someone to do the service, with working hours', $this->bookableStaff($tenantId), true,
-                '/staff', 'A team member (or you) who offers the service at your location and has weekly hours there.'),
+            $this->item(
+                'staff',
+                'Assign someone to do the service, with working hours',
+                $this->bookableStaff($tenantId),
+                true,
+                '/staff',
+                'A team member (or you) who offers the service at your location and has weekly hours there.',
+            ),
             $this->item('rules', 'Choose how bookings are confirmed', $this->exists(
-                'SELECT 1 FROM booking_policies WHERE tenant_id = :t AND branch_scope = 0 LIMIT 1', $tenantId,
+                'SELECT 1 FROM booking_policies WHERE tenant_id = :t AND branch_scope = 0 LIMIT 1',
+                $tenantId,
             ), false, '/settings#booking-rules', 'Automatic confirmation is on until you choose.'),
             $this->item('live', 'Turn on your booking page', $this->exists(
-                'SELECT 1 FROM booking_page_settings WHERE tenant_id = :t AND is_enabled = 1 LIMIT 1', $tenantId,
+                'SELECT 1 FROM booking_page_settings WHERE tenant_id = :t AND is_enabled = 1 LIMIT 1',
+                $tenantId,
             ), false, '/setup', 'Going live starts your free trial. Then share your link.'),
         ];
 

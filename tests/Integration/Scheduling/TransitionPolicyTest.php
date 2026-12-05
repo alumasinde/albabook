@@ -8,8 +8,8 @@ use App\Core\Config\Config;
 use App\Modules\Appointments\Repositories\AppointmentRepository;
 use App\Modules\Appointments\Services\AppointmentTransitionService;
 use App\Modules\Appointments\Services\TransitionException;
-use App\Modules\Notifications\Services\AppointmentEventService;
 use App\Modules\Notifications\Repositories\NotificationRepository;
+use App\Modules\Notifications\Services\AppointmentEventService;
 use App\Modules\Notifications\Services\NotificationPolicy;
 use App\Shared\Time\DateTimeService;
 use Tests\Integration\Support\Phase2TestCase;
@@ -57,8 +57,12 @@ final class TransitionPolicyTest extends Phase2TestCase
         return new AppointmentTransitionService(
             $this->db,
             new AppointmentRepository($this->db),
-            new AppointmentEventService($this->db, $this->uuids, new NotificationPolicy($this->db, new Config([])),
-                new NotificationRepository($this->db, $this->uuids)),
+            new AppointmentEventService(
+                $this->db,
+                $this->uuids,
+                new NotificationPolicy($this->db, new Config([])),
+                new NotificationRepository($this->db, $this->uuids),
+            ),
             new DateTimeService($this->clock),
         );
     }
@@ -219,7 +223,10 @@ final class TransitionPolicyTest extends Phase2TestCase
             ->execute(['waitlisted', $this->tenantId, $appointmentId]);
 
         $occupied = fn(): int => $this->repo()->staffOccupied(
-            $this->tenantId, $this->staffId, '2030-01-14 09:00:00', '2030-01-14 12:00:00',
+            $this->tenantId,
+            $this->staffId,
+            '2030-01-14 09:00:00',
+            '2030-01-14 12:00:00',
         );
         self::assertSame(1, $occupied(), 'a blocks_time=1 status must occupy the window');
 

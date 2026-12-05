@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Repositories;
 
 use App\Core\Database\Database;
-use PDO;
 
 /**
  * Tenant-scoped reads/writes for the booking-page editor. Everything is

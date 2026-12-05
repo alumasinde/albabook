@@ -215,7 +215,14 @@ final class AppointmentTransitionService
                 $meta['cancel_reason_code'] = $cancelCode;
             }
             $this->appointments->insertEvent(
-                $tenantId, (int) $row['id'], 'status.' . $to, $actorType, $actorUserId, $from, $to, $reason,
+                $tenantId,
+                (int) $row['id'],
+                'status.' . $to,
+                $actorType,
+                $actorUserId,
+                $from,
+                $to,
+                $reason,
                 $meta !== [] ? $meta : null,
             );
             $this->events->onTransitioned($tenantId, (int) $row['id'], $to);

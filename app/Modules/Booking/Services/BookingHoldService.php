@@ -100,30 +100,49 @@ final class BookingHoldService
         $occupiedStart = $start->modify('-' . (int) $service['buffer_before_minutes'] . ' minutes');
         $occupiedEnd = $end->modify('+' . (int) $service['buffer_after_minutes'] . ' minutes');
         $requestHash = self::requestHash(
-            $tenantId, $branchId, $staffId, (int) $service['id'],
-            $this->dates->toDb($start), $this->dates->toDb($end),
+            $tenantId,
+            $branchId,
+            $staffId,
+            (int) $service['id'],
+            $this->dates->toDb($start),
+            $this->dates->toDb($end),
         );
         $token = bin2hex(random_bytes(24));
         $expiresAt = $this->dates->now()->modify("+{$ttlSeconds} seconds");
 
         return $this->db->transaction(function () use (
-            $tenantId, $branchId, $branchTz, $staffId, $service,
-            $occupiedStart, $occupiedEnd, $localDate,
-            $requestHash, $token, $expiresAt, $clientFingerprint,
+            $tenantId,
+            $branchId,
+            $branchTz,
+            $staffId,
+            $service,
+            $occupiedStart,
+            $occupiedEnd,
+            $localDate,
+            $requestHash,
+            $token,
+            $expiresAt,
+            $clientFingerprint,
         ): array {
             $staff = $this->appointments->lockStaff($tenantId, $staffId);
             if ($staff === null || $staff['status'] !== 'active') {
                 throw new TransitionException('STAFF_UNAVAILABLE', 'That staff member is not available.', 422, ['staff' => 'Choose available staff.']);
             }
             if ($this->appointments->staffOccupied(
-                $tenantId, $staffId,
-                $this->dates->toDb($occupiedStart), $this->dates->toDb($occupiedEnd),
+                $tenantId,
+                $staffId,
+                $this->dates->toDb($occupiedStart),
+                $this->dates->toDb($occupiedEnd),
             ) > 0) {
                 throw new TransitionException('SLOT_UNAVAILABLE', 'That time is no longer available.', 409, ['time' => 'Pick another time.']);
             }
             if ($this->appointments->staffUnavailableConflict(
-                $tenantId, $staffId, $branchId, $localDate,
-                $this->dates->toDb($occupiedStart), $this->dates->toDb($occupiedEnd),
+                $tenantId,
+                $staffId,
+                $branchId,
+                $localDate,
+                $this->dates->toDb($occupiedStart),
+                $this->dates->toDb($occupiedEnd),
             ) > 0) {
                 throw new TransitionException('STAFF_UNAVAILABLE', 'That staff member is not available at that time.', 409, ['time' => 'Pick another time.']);
             }
@@ -139,11 +158,16 @@ final class BookingHoldService
                 $quantity = (int) $requirement['quantity'];
                 $this->appointments->lockResourcesForType($tenantId, $branchId, $resourceTypeId);
                 $allocatedId = $this->appointments->freeResourceForType(
-                    $tenantId, $branchId, $resourceTypeId,
-                    $this->dates->toDb($occupiedStart), $this->dates->toDb($occupiedEnd),
+                    $tenantId,
+                    $branchId,
+                    $resourceTypeId,
+                    $this->dates->toDb($occupiedStart),
+                    $this->dates->toDb($occupiedEnd),
                     (int) $localStart->format('N'),
-                    $localStart->format('H:i:s'), $localEnd->format('H:i:s'),
-                    $quantity, $localStart->format('Y-m-d'),
+                    $localStart->format('H:i:s'),
+                    $localEnd->format('H:i:s'),
+                    $quantity,
+                    $localStart->format('Y-m-d'),
                 );
                 if ($allocatedId === null) {
                     throw new TransitionException('RESOURCE_UNAVAILABLE', 'No room or equipment is free at that time.', 409, ['time' => 'Pick another time.']);
@@ -184,6 +208,31 @@ final class BookingHoldService
                 'expires_at' => $this->dates->toDb($expiresAt),
             ];
         }, IsolationLevel::ReadCommitted);
+    }
+
+    /** Customers get at most this many extensions per hold. */
+    public const MAX_EXTENSIONS = 3;
+
+    /**
+     * Keep a hold alive while the customer is still filling in the form.
+     * The total lifetime is capped at hold_ttl + hold_max_extension_seconds,
+     * so an abandoned tab cannot pin a slot indefinitely.
+     *
+     * @return int|null seconds left, or null when the hold expired / is spent
+     */
+    public function extend(int $tenantId, int $branchId, string $holdToken): ?int
+    {
+        $policy = $this->pages->policy($tenantId, $branchId) ?? [];
+        $ttl = (int) ($policy['hold_ttl_seconds'] ?? 0) ?: $this->config->int('booking.hold_ttl_seconds', 300);
+        $cap = $ttl + max(0, $this->config->int('booking.hold_max_extension_seconds', 600));
+
+        return $this->holds->extend($tenantId, hash('sha256', $holdToken), $ttl, $cap, self::MAX_EXTENSIONS);
+    }
+
+    /** Seconds left on an active hold; null when it is not active. */
+    public function secondsLeft(int $tenantId, string $holdToken): ?int
+    {
+        return $this->holds->secondsLeft($tenantId, hash('sha256', $holdToken));
     }
 
     /**

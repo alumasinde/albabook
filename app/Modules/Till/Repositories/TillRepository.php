@@ -40,11 +40,11 @@ final class TillRepository
     public function bookedItems(int $tenantId, int $appointmentId): array
     {
         $stmt = $this->db->pdo()->prepare(
-            "SELECT id, service_name_snapshot AS label, quantity,
+            'SELECT id, service_name_snapshot AS label, quantity,
                     unit_amount_minor, tax_rate_bp, tax_amount_minor
              FROM appointment_items
              WHERE tenant_id = ? AND appointment_id = ?
-             ORDER BY item_position",
+             ORDER BY item_position',
         );
         $stmt->execute([$tenantId, $appointmentId]);
 

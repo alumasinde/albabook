@@ -30,6 +30,8 @@ final class AvailabilityService
      *
      * @param array<string, mixed> $branch  booking-page branch row
      * @param array<string, mixed> $service services row (id, duration_minutes, buffers)
+     * @param string|null $onlyTime evaluate just this local HH:MM (single-slot checks)
+     * @param int $limit stop after this many slots (0 = all; results then unsorted)
      * @return list<array{start_time: string, end_time: string, staff_id: int, staff_name: string}>
      */
     public function slots(
@@ -39,6 +41,8 @@ final class AvailabilityService
         ?int $staffId,
         string $date,
         string $timezone,
+        ?string $onlyTime = null,
+        int $limit = 0,
     ): array {
         $branchTz = $branch['timezone'] ?: $timezone;
         $localDay = \DateTimeImmutable::createFromFormat('!Y-m-d', $date, new \DateTimeZone($branchTz));
@@ -87,6 +91,11 @@ final class AvailabilityService
         $branchBlocked = $this->pages->branchBlockedRanges($tenantId, (int) $branch['id'], $this->dates->toDb($dayStart), $this->dates->toDb($dayEnd));
 
         $duration = (int) $service['duration_minutes'];
+        // The new booking occupies [start - before, end + after] (the hold and
+        // the final booking both check that range), so busy ranges are widened
+        // by the opposite buffer: a slot is offered only if it will be accepted.
+        $bufferBefore = max(0, (int) ($service['buffer_before_minutes'] ?? 0));
+        $bufferAfter = max(0, (int) ($service['buffer_after_minutes'] ?? 0));
         $byStaff = [];
         foreach ($schedules as $row) {
             $byStaff[(int) $row['staff_id']][] = [(int) $this->minutes($row['starts_at']), (int) $this->minutes($row['ends_at'])];
@@ -105,20 +114,20 @@ final class AvailabilityService
         $occupiedByStaff = [];
         foreach ($occupied as $row) {
             $occupiedByStaff[(int) $row['staff_id']][] = [
-                $this->minutesFromDb($row['occupied_start_at'], $dayStart, $branchTz),
-                $this->minutesFromDb($row['occupied_end_at'], $dayStart, $branchTz),
+                $this->minutesFromDb($row['occupied_start_at'], $dayStart, $branchTz) - $bufferAfter,
+                $this->minutesFromDb($row['occupied_end_at'], $dayStart, $branchTz) + $bufferBefore,
             ];
         }
         foreach ($absences as $row) {
             $occupiedByStaff[(int) $row['staff_id']][] = [
-                $this->minutesFromDb($row['starts_at'], $dayStart, $branchTz),
-                $this->minutesFromDb($row['ends_at'], $dayStart, $branchTz),
+                $this->minutesFromDb($row['starts_at'], $dayStart, $branchTz) - $bufferAfter,
+                $this->minutesFromDb($row['ends_at'], $dayStart, $branchTz) + $bufferBefore,
             ];
         }
         foreach ($branchBlocked as $row) {
             $busy = [
-                $this->minutesFromDb($row['starts_at'], $dayStart, $branchTz),
-                $this->minutesFromDb($row['ends_at'], $dayStart, $branchTz),
+                $this->minutesFromDb($row['starts_at'], $dayStart, $branchTz) - $bufferAfter,
+                $this->minutesFromDb($row['ends_at'], $dayStart, $branchTz) + $bufferBefore,
             ];
             foreach ($staffIds as $sid) {
                 $occupiedByStaff[$sid][] = $busy;
@@ -151,19 +160,24 @@ final class AvailabilityService
                     // start_time/end_time are branch-local wall-clock labels;
                     // the client submits them back for slotAvailableForStaff.
                     $key = sprintf('%02d:%02d', intdiv($t, 60), $t % 60);
+                    if ($onlyTime !== null && $key !== $onlyTime) {
+                        continue;
+                    }
                     if ($staffId === null && isset($seen[$key])) {
                         continue; // earlier-priority staff already covers this time
                     }
+                    // Resources are reserved for the buffer-inclusive range,
+                    // exactly as BookingHoldService allocates them.
                     if ($requirements !== [] && !$this->resourcesFree(
                         $tenantId,
                         (int) $branch['id'],
                         $requirements,
-                        $startUtc,
-                        $endUtc,
+                        $startUtc->modify('-' . $bufferBefore . ' minutes'),
+                        $endUtc->modify('+' . $bufferAfter . ' minutes'),
                         $weekday,
                         $date,
-                        $t,
-                        $duration,
+                        $t - $bufferBefore,
+                        $duration + $bufferBefore + $bufferAfter,
                     )) {
                         $seen[$key] = true; // no resource capacity at this time for any staff
                         continue;
@@ -176,6 +190,9 @@ final class AvailabilityService
                         'staff_id' => $sid,
                         'staff_name' => (string) $member['display_name'],
                     ];
+                    if ($limit > 0 && count($slots) >= $limit) {
+                        return $slots;
+                    }
                 }
             }
         }
@@ -267,8 +284,9 @@ final class AvailabilityService
         int $duration,
     ): bool {
         $endMinute = $startMinute + $duration;
-        $localStart = sprintf('%02d:%02d:00', intdiv($startMinute, 60) % 24, $startMinute % 60);
-        $localEnd = sprintf('%02d:%02d:00', intdiv($endMinute, 60) % 24, $endMinute % 60);
+        $wrap = static fn(int $m): int => (($m % 1440) + 1440) % 1440;
+        $localStart = sprintf('%02d:%02d:00', intdiv($wrap($startMinute), 60), $wrap($startMinute) % 60);
+        $localEnd = sprintf('%02d:%02d:00', intdiv($wrap($endMinute), 60), $wrap($endMinute) % 60);
         foreach ($requirements as $req) {
             $qty = (string) $req['occupancy'] === 'per_guest' ? 1 : max(1, (int) $req['quantity']);
             if (!$this->pages->hasFreeResource(
@@ -308,7 +326,9 @@ final class AvailabilityService
         string $time,
         string $timezone,
     ): bool {
-        $slots = $this->slots($tenantId, $branch, $service, $staffId, $date, $timezone);
+        // Only the requested time is evaluated: no resource queries for the
+        // rest of the day.
+        $slots = $this->slots($tenantId, $branch, $service, $staffId, $date, $timezone, $time, 1);
         foreach ($slots as $slot) {
             if ($slot['start_time'] === $time) {
                 return true;
@@ -316,6 +336,17 @@ final class AvailabilityService
         }
 
         return false;
+    }
+
+    /**
+     * Whether the day has at least one bookable slot (stops at the first).
+     *
+     * @param array<string, mixed> $branch
+     * @param array<string, mixed> $service
+     */
+    public function hasAnySlot(int $tenantId, array $branch, array $service, ?int $staffId, string $date, string $timezone): bool
+    {
+        return $this->slots($tenantId, $branch, $service, $staffId, $date, $timezone, null, 1) !== [];
     }
 
     /**

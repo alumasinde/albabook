@@ -184,8 +184,14 @@ final class AppointmentsApiController
 
         try {
             $row = $this->transitions->transition(
-                $tenant->tenantId, $uuid, $to, $version, $membership->actorUserId(),
-                reason: $reason, cancelCode: $reasonCode, force: !empty($body['force']),
+                $tenant->tenantId,
+                $uuid,
+                $to,
+                $version,
+                $membership->actorUserId(),
+                reason: $reason,
+                cancelCode: $reasonCode,
+                force: !empty($body['force']),
             );
         } catch (TransitionException $e) {
             return ApiResponse::error($e->apiCode, $e->getMessage(), $e->status, $e->fields ?: null);
@@ -366,23 +372,43 @@ final class AppointmentsApiController
         $walkIn = !empty($body['walk_in']);
 
         $fields = [];
-        if ($branchId <= 0) $fields['branch_id'] = 'Choose a branch.';
-        elseif (!$membership->canAccessBranch($branchId)) $fields['branch_id'] = 'Branch out of scope.';
-        if ($staffId <= 0) $fields['staff_id'] = 'Choose a staff member.';
-        if ($serviceId <= 0) $fields['service_id'] = 'Choose a service.';
-        if ($resourceId < 0) $fields['resource_id'] = 'Choose a valid room.';
-        if (!$walkIn) {
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $fields['date'] = 'Pick a valid date.';
-            if (!preg_match('/^\d{2}:\d{2}$/', $time)) $fields['time'] = 'Pick a valid time.';
+        if ($branchId <= 0) {
+            $fields['branch_id'] = 'Choose a branch.';
+        } elseif (!$membership->canAccessBranch($branchId)) {
+            $fields['branch_id'] = 'Branch out of scope.';
         }
-        if ($name === '' || mb_strlen($name) > 255) $fields['name'] = 'Customer name is required.';
+        if ($staffId <= 0) {
+            $fields['staff_id'] = 'Choose a staff member.';
+        }
+        if ($serviceId <= 0) {
+            $fields['service_id'] = 'Choose a service.';
+        }
+        if ($resourceId < 0) {
+            $fields['resource_id'] = 'Choose a valid room.';
+        }
+        if (!$walkIn) {
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                $fields['date'] = 'Pick a valid date.';
+            }
+            if (!preg_match('/^\d{2}:\d{2}$/', $time)) {
+                $fields['time'] = 'Pick a valid time.';
+            }
+        }
+        if ($name === '' || mb_strlen($name) > 255) {
+            $fields['name'] = 'Customer name is required.';
+        }
         if ($phone !== '') {
             // Staff type numbers the way customers say them (0712 345 678).
             $normalised = \App\Shared\Validation\PhoneNumber::normalise($phone);
-            if ($normalised === null) $fields['phone'] = 'Enter a valid phone number, e.g. 0712 345 678 or +254712345678.';
-            else $phone = $normalised;
+            if ($normalised === null) {
+                $fields['phone'] = 'Enter a valid phone number, e.g. 0712 345 678 or +254712345678.';
+            } else {
+                $phone = $normalised;
+            }
         }
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $fields['email'] = 'Invalid email address.';
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $fields['email'] = 'Invalid email address.';
+        }
         if ($fields !== []) {
             return ApiResponse::error('VALIDATION', 'Please fix the highlighted fields.', 422, $fields);
         }

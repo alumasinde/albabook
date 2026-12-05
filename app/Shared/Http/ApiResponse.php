@@ -19,7 +19,8 @@ final class ApiResponse
     }
 
     /**
-     * @param array<string, string|bool|list<string>>|null $fields field-level validation errors and confirmable flags
+     * @param array<string, mixed>|null $fields field-level validation errors, confirmable flags and
+     *                                          conflict details (e.g. alternative slots); JSON-encoded as-is
      */
     public static function error(string $code, string $message, int $status = 400, ?array $fields = null): Response
     {

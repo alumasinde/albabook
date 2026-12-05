@@ -560,11 +560,11 @@ final class AppointmentRepository
     public function customerOverlaps(int $tenantId, int $customerId, string $fromUtc, string $toUtc, ?int $excludeAppointmentId = null): int
     {
         $stmt = $this->db->pdo()->prepare(
-            "SELECT COUNT(*) FROM appointments a
+            'SELECT COUNT(*) FROM appointments a
               JOIN appointment_statuses ast ON ast.code = a.status AND ast.blocks_time
               WHERE a.tenant_id = :t AND a.customer_id = :c
                 AND (:ex_a = 0 OR a.id <> :ex_b)
-                AND a.start_at < :to AND a.end_at > :from",
+                AND a.start_at < :to AND a.end_at > :from',
         );
         $stmt->execute([
             't' => $tenantId, 'c' => $customerId, 'to' => $toUtc, 'from' => $fromUtc,

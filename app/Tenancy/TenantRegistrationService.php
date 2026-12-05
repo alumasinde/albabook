@@ -10,10 +10,10 @@ use App\Core\Http\Request;
 use App\Core\Validation\ValidationException;
 use App\Core\Validation\Validator;
 use App\Modules\Billing\Services\FeatureGate;
-use App\Shared\Support\UuidFactory;
 use App\Shared\Audit\AuditAction;
 use App\Shared\Audit\AuditEntry;
 use App\Shared\Audit\AuditLogger;
+use App\Shared\Support\UuidFactory;
 
 /**
  * Self-service tenant creation after the account is registered (plan.md §25.1

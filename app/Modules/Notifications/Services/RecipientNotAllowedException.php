@@ -9,6 +9,4 @@ namespace App\Modules\Notifications\Services;
  * outside the platform account's allowed destinations). The dispatcher
  * marks the row skipped instead of retrying it.
  */
-final class RecipientNotAllowedException extends \RuntimeException
-{
-}
+final class RecipientNotAllowedException extends \RuntimeException {}

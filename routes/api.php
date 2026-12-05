@@ -24,6 +24,7 @@ return static function (RouteRegistrar $r): void {
     $r->get('/v1/public/businesses/{slug}/availability/slots', [PublicBookingApiController::class, 'availabilitySlots'], name: 'api.public.availability.slots');
     $r->post('/v1/public/businesses/{slug}/holds', [PublicBookingApiController::class, 'createHold'], name: 'api.public.holds.create');
     $r->delete('/v1/public/businesses/{slug}/holds/{holdToken}', [PublicBookingApiController::class, 'releaseHold'], name: 'api.public.holds.release');
+    $r->post('/v1/public/businesses/{slug}/holds/{holdToken}/extend', [PublicBookingApiController::class, 'extendHold'], name: 'api.public.holds.extend');
     $r->post('/v1/public/businesses/{slug}/bookings', [PublicBookingApiController::class, 'createBooking'], name: 'api.public.bookings.create');
     $r->post('/v1/public/businesses/{slug}/phone-verifications', [PublicBookingApiController::class, 'sendPhoneCode'], name: 'api.public.phone_verifications.create');
     $r->post('/v1/public/businesses/{slug}/phone-verifications/check', [PublicBookingApiController::class, 'checkPhoneCode'], name: 'api.public.phone_verifications.check');

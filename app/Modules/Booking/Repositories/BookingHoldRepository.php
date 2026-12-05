@@ -111,6 +111,52 @@ final class BookingHoldRepository
         $stmt->execute(['a' => $appointmentId, 't' => $tenantId, 'h' => $holdId]);
     }
 
+    /**
+     * Push an active hold's expiry to now + $ttlSeconds, never past
+     * created_at + $lifetimeCapSeconds and never earlier than it already is.
+     * Uses database time, like every other expiry check on holds.
+     *
+     * @return int|null seconds left after the extension; null when the hold
+     *                  is no longer active or has used all its extensions
+     */
+    public function extend(int $tenantId, string $tokenHash, int $ttlSeconds, int $lifetimeCapSeconds, int $maxExtensions): ?int
+    {
+        $pdo = $this->db->pdo();
+        $stmt = $pdo->prepare(
+            "UPDATE booking_holds
+                SET expires_at = GREATEST(expires_at, LEAST(
+                        UTC_TIMESTAMP() + INTERVAL :ttl SECOND,
+                        created_at + INTERVAL :cap SECOND)),
+                    extended_count = extended_count + 1,
+                    updated_at = UTC_TIMESTAMP()
+              WHERE tenant_id = :t AND token_hash = :th
+                AND status = 'active' AND expires_at > UTC_TIMESTAMP()
+                AND extended_count < :max",
+        );
+        $stmt->execute([
+            'ttl' => max(1, $ttlSeconds), 'cap' => max(1, $lifetimeCapSeconds),
+            't' => $tenantId, 'th' => $tokenHash, 'max' => max(0, $maxExtensions),
+        ]);
+        if ($stmt->rowCount() === 0) {
+            return null;
+        }
+
+        return $this->secondsLeft($tenantId, $tokenHash);
+    }
+
+    /** Seconds until an active hold expires (database time); null when not active. */
+    public function secondsLeft(int $tenantId, string $tokenHash): ?int
+    {
+        $stmt = $this->db->pdo()->prepare(
+            "SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) FROM booking_holds
+              WHERE tenant_id = :t AND token_hash = :th AND status = 'active' AND expires_at > UTC_TIMESTAMP()",
+        );
+        $stmt->execute(['t' => $tenantId, 'th' => $tokenHash]);
+        $left = $stmt->fetchColumn();
+
+        return $left === false ? null : max(0, (int) $left);
+    }
+
     /** Live holds held by one client fingerprint (max_active_holds_per_client). */
     public function countActiveForClient(int $tenantId, string $fingerprint): int
     {
